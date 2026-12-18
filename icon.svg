@@ -1,0 +1,14 @@
+<svg width="36" height="36" viewBox="0 0 36 36" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <path d="M8.4 17.7 18 22.8 27.6 17.7M8.4 22.9 18 28 27.6 22.9" stroke="url(#dsh-model-presets-stack)" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" />
+  <path fill="url(#dsh-model-presets-active)" fill-rule="evenodd" d="M16.9 6.7Q18 6.1 19.1 6.7L28.4 11.6Q30 12.45 28.4 13.3L19.1 18.2Q18 18.8 16.9 18.2L7.6 13.3Q6 12.45 7.6 11.6ZM14.45 12.9a1 1 0 0 1 1.3-1.52l1.46 1.25 3.12-2.69a1 1 0 0 1 1.3 1.52l-3.77 3.25a1 1 0 0 1-1.3 0Z" />
+  <defs>
+    <linearGradient id="dsh-model-presets-stack" x1="9" y1="16" x2="23" y2="29" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#73B7FB" />
+      <stop offset="1" stop-color="#4861DA" />
+    </linearGradient>
+    <linearGradient id="dsh-model-presets-active" x1="14" y1="6" x2="20" y2="19" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#57D4CC" />
+      <stop offset="1" stop-color="#1497B5" />
+    </linearGradient>
+  </defs>
+</svg>

@@ -1,0 +1,4 @@
+# The settings namespace is the stable entry id, shared by all workspaces.
+- insert:
+    - id: dsh-model-presets
+      name: '@miorin/dsh-model-presets'

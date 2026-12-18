@@ -1,0 +1,49 @@
+/** All UI is additive. The native selector still owns navigation and selection. */
+import type { Context } from '@deepseek-ai/cordis'
+import type {} from '@deepseek-ai/dsh-api-remotes/client'
+import type {} from '@deepseek-ai/dsh-client-locale/client'
+import type {} from '@deepseek-ai/dsh-client-ui-layout/client'
+import type {} from '@deepseek-ai/dsh-client-ui-plugin-manager/client'
+import type {} from '@deepseek-ai/dsh-client-ui-renderer/client'
+import type {} from '@deepseek-ai/dsh-client-ui-session/client'
+import { LABELS, type LabelKey } from './labels.js'
+import { NS, PACKAGE_NAME, type Preset } from './presets.js'
+import { PresetMenu } from './menu.js'
+import { createDialog, PresetOverlay } from './overlay.js'
+import { PresetSettings } from './settings.js'
+
+declare module '@deepseek-ai/dsh-client-ui-slots/client' {
+  interface LocaleNamespaceMap {
+    'dsh-model-presets': LabelKey
+  }
+}
+
+export const inject = ['slots', 'locale', 'configForms', 'modelDirectories', 'sessions', 'remote', 'remote.models']
+
+export function apply(ctx: Context): void {
+  ctx.effect(() => ctx.locale.register(NS, LABELS), `${NS}: labels`)
+  const presetForm = ctx.configForms.get<{ presets: readonly Preset[] }>(NS)
+
+  // Dismissing the model menu unmounts its rows. The shell owns the editor lifetime.
+  ctx.slots.inject('shell.overlay', function* () {
+    const dialog = createDialog()
+    yield dialog.close
+    yield ctx.slots.register({
+      name: 'shell.overlay', id: NS, locale: NS,
+      inject: () => ({ presetForm, dialog }),
+    }, PresetOverlay)
+    yield ctx.slots.inject('conversation.input.model.options', () => ctx.slots.register({
+      name: 'conversation.input.model.options', id: NS, order: 100, locale: NS,
+      inject: sessionId => ({ presetForm, open: dialog.open, directory: ctx.modelDirectories.directoryFor(sessionId) }),
+    }, PresetMenu))
+    const loadGroups = async () => {
+      const result = await ctx.remote.models.catalog()
+      if (!result.ok) throw new Error(result.error.message)
+      return result.value.groups
+    }
+    yield ctx.slots.inject('plugins.bundle.config', () => ctx.slots.register({
+      name: 'plugins.bundle.config', key: PACKAGE_NAME, locale: NS,
+      inject: () => ({ presetForm, open: dialog.open, loadGroups }),
+    }, PresetSettings))
+  })
+}

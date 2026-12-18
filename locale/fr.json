@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "Préréglages de modèle",
+    "description": "Enregistrez un modèle et son niveau d’effort de raisonnement, puis changez de préréglage dans le menu des modèles.",
+    "detail": "docs/DETAIL.fr.md"
+  }
+}

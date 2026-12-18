@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "模型预设",
+    "description": "把常用的模型和推理等级存为预设，在输入框的模型菜单中一键切换。",
+    "detail": "docs/DETAIL.zh.md"
+  }
+}

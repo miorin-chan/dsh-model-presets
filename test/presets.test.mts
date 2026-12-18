@@ -1,0 +1,167 @@
+import assert from 'node:assert/strict'
+import { fileURLToPath } from 'node:url'
+import { test } from 'node:test'
+import { build } from 'esbuild'
+
+// Resolve the production .js imports to TS without exposing test hooks in the DSH factory.
+const compiled = await build({
+  stdin: {
+    contents: `export * from './presets.js'; export * from './recent.js'`,
+    resolveDir: fileURLToPath(new URL('../src/client/', import.meta.url)),
+  },
+  bundle: true, write: false, platform: 'node', format: 'esm',
+})
+const { sameChoice, describe, offeredEfforts, choosePreset, savePresets, recentChoices, RECENT_LIMIT } =
+  await import(`data:text/javascript;base64,${Buffer.from(compiled.outputFiles[0].contents).toString('base64')}`)
+
+const auto = { provider: 'a', model: 'nova' }
+const high = { ...auto, reasoningEffort: 'high' }
+const other = { ...high, provider: 'b' }
+const mini = { ...auto, model: 'mini' }
+const t = (k, args) => args ? `${k} ${args.message}` : k
+const reasoning = { defaultEffort: 'high', efforts: [{ id: 'high', name: 'High' }, { id: 'off', name: 'Off' }] }
+const models = [{ id: 'nova', name: 'Nova', reasoning }, { id: 'mini', name: 'Mini' }]
+const groups = [{ id: 'a', name: 'Local A', models }, { id: 'b', name: 'Local B', models }]
+
+test('default and explicit effort stay distinct, even when effective efforts match', () => {
+  assert.equal(sameChoice(auto, high), false)
+  assert.equal(sameChoice(high, other), false)
+  assert.equal(sameChoice(high, { ...high, name: 'Work' }), true)
+  assert.equal(describe(groups, auto, t).detail, 'followDefault · Local A')
+  assert.equal(describe(groups, high, t).detail, 'High · Local A')
+  assert.equal(describe(groups, mini, t).detail, 'Local A')
+  assert.equal(describe(groups, { ...high, name: 'Work' }, t).detail, 'High · Local A · Nova')
+})
+
+test('ambiguous models and providers carry ids, with effort first for a narrow menu', () => {
+  const name = 'Model'.repeat(18)
+  const entries = models.map(m => ({ ...m, name, reasoning }))
+  const duplicates = groups.map(g => ({ ...g, name: 'Local', models: entries }))
+  assert.equal(describe(duplicates, high, t).title, `nova · ${name}`)
+  assert.equal(describe(duplicates, mini, t).title, `mini · ${name}`)
+  assert.equal(describe(duplicates, { ...other, name: 'Work' }, t).detail, `High · b · Local · nova · ${name}`)
+})
+
+test('only hide off for native built-in routes when it is not their default', () => {
+  assert.deepEqual(offeredEfforts(groups, high), reasoning.efforts)
+  for (const id of ['deepseek-account', 'deepseek-official']) {
+    const p = { ...auto, provider: id, reasoningEffort: 'off' }
+    const native = [{ id, models }]
+    assert.deepEqual(offeredEfforts(native, p), [reasoning.efforts[0]])
+    assert.equal(describe(native, p, t).unavailable, 'missingEffort')
+    const fallback = [{ id, models: [{ id: 'nova', reasoning: { ...reasoning, defaultEffort: 'off' } }] }]
+    assert.deepEqual(offeredEfforts(fallback, p), reasoning.efforts)
+  }
+})
+
+function directory() {
+  const state = { groups, current: auto, routable: auto, pending: null }
+  const events = []
+  const controls = { locked: false, dismiss: () => events.push('dismiss'), reportFailure: message => events.push(message) }
+  const directory = {
+    store: { getSnapshot: () => state },
+    async select(value) { events.push(value); return { ok: true } },
+  }
+  return { state, controls, events, directory, select: p => choosePreset(directory, p, controls, t) }
+}
+
+test('switch through the session directory once and leave out labels and extra data', async () => {
+  const d = directory()
+  await d.select({ ...high, name: 'Work', field: 99 })
+  assert.deepEqual(d.events, ['dismiss', high])
+  d.state.current = high
+  await d.select(high)
+  assert.deepEqual(d.events, ['dismiss', high, 'dismiss'])
+  await d.select(auto)
+  assert.deepEqual(d.events.at(-1), auto)
+})
+
+test('pending, locked, unroutable and missing entries neither dismiss nor change selection', async () => {
+  const d = directory()
+  for (const [candidate, reason] of [
+    [{ ...auto, provider: 'gone' }, 'missingProvider'], [{ ...auto, model: 'gone' }, 'missingModel'],
+    [{ ...mini, reasoningEffort: 'high' }, 'missingEffort'],
+  ]) {
+    assert.equal(describe(groups, candidate, t).unavailable, reason)
+    await d.select(candidate)
+  }
+  d.controls.locked = true
+  await d.select(high)
+  d.controls.locked = false
+  d.state.pending = other
+  await d.select(high)
+  d.state.pending = null
+  d.state.routable = null
+  await d.select(high)
+  assert.deepEqual(d.events, [])
+  assert.equal(d.state.current, auto)
+})
+
+test('remote failures and thrown errors report once without an optimistic selection', async () => {
+  const d = directory()
+  d.directory.select = async () => ({ ok: false, error: { message: 'offline' } })
+  await d.select(high)
+  d.directory.select = async () => { throw new Error('expired') }
+  await d.select(other)
+  assert.deepEqual(d.events, ['dismiss', 'switchFailed offline', 'dismiss', 'switchFailed expired'])
+  assert.equal(d.state.current, auto)
+})
+
+function form() {
+  const state = { revision: 7, status: 'ready', writable: true }
+  const calls = []
+  const form = { getSnapshot: () => state, async mutate(...args) { calls.push(args); return true } }
+  return { form, state, calls, save: rows => savePresets(form, rows, 7) }
+}
+
+test('save one ordered revision-checked update and preserve default omission', async () => {
+  const f = form()
+  assert.equal(await f.save([{ ...other, name: ' Local ', extra: 'omit' }, { ...auto, name: ' ' }, high]), 'ok')
+  assert.deepEqual(f.calls, [[[{ op: 'set', path: ['presets'], value: [{ ...other, name: 'Local' }, auto, high] }], 7]])
+})
+
+test('no writes on duplicate, stale, read-only or unloaded state, including delete-all', async () => {
+  const f = form()
+  assert.equal(await f.save([auto, { ...auto, name: 'Two' }]), 'duplicate')
+  f.state.revision++
+  assert.equal(await f.save([]), 'conflict')
+  f.state.revision--
+  f.state.writable = false
+  assert.equal(await f.save([auto]), 'readOnly')
+  f.state.writable = true
+  f.state.status = 'loading'
+  assert.equal(await f.save([]), 'readOnly')
+  assert.deepEqual(f.calls, [])
+})
+
+test('a race during submission reports conflict, other save failures allow retry', async () => {
+  const f = form()
+  f.form.mutate = async () => false
+  assert.equal(await f.save([]), 'saveFailed')
+  f.form.mutate = async () => { throw new Error('offline') }
+  assert.equal(await f.save([]), 'saveFailed')
+  f.form.mutate = async () => { f.state.revision++; return false }
+  assert.equal(await f.save([]), 'conflict')
+})
+
+function history(rows) {
+  return { ids: rows.map((_, i) => String(i)), byId: Object.fromEntries(rows.entries()) }
+}
+const used = lastUsed => ({ projectionValues: { modelSelection: { lastUsed, next: other } } })
+
+test('recent summaries count last requests only, use host order for ties and omit unrelated fields', () => {
+  const list = history([undefined, {}, { blank: true, ...used(other) }, { origin: 'side', ...used(other) },
+    { origin: 'subagent', ...used(other) }, used(undefined), used({}), used(auto), used(high),
+    { ...used(other), get body() { throw new Error('message access') } }, used({ ...high, extra: 'omit' })])
+  assert.deepEqual(recentChoices(list), [
+    { preset: high, count: 2 }, { preset: auto, count: 1 }, { preset: other, count: 1 },
+  ])
+  assert.deepEqual(recentChoices(history([])), [])
+})
+
+test('stop after 50 ordinary sessions even if a summary is cold', () => {
+  assert.equal(RECENT_LIMIT, 50)
+  const rows = [{ blank: true }, {}, ...Array.from({ length: 49 }, () => used(high)),
+    { get projectionValues() { throw new Error('beyond window') } }]
+  assert.deepEqual(recentChoices(history(rows)), [{ preset: high, count: 49 }])
+})

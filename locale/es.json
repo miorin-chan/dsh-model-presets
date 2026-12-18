@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "Preajustes de modelo",
+    "description": "Guarda combinaciones de modelo y esfuerzo de razonamiento y elígelas desde el menú de modelos.",
+    "detail": "docs/DETAIL.es.md"
+  }
+}
