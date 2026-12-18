@@ -5,7 +5,7 @@
 Open the model menu in the composer and choose **Save selection as preset**.
 Give it a name or leave the name blank to use the model name.
 Click a preset below the native controls to apply its provider, model and reasoning effort together.
-Use **Manage presets** to edit, reorder or remove entries.
+Click the gear above the list on the right to open **Manage presets** and edit, reorder or remove entries.
 
 In **Plugins → Session Modular Improvement Plan → Model presets**, expand the member to see **Recently used**.
 Each of up to 50 recent main chats contributes its last used combination from the session list.

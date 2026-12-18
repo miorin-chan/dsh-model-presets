@@ -27,6 +27,16 @@ export function PresetMenu(props: Props) {
   return (
     <div className="dsmp-menu" role="group" aria-label={t('presets')}>
       <style>{TITLE_STYLE + MENU_STYLE}</style>
+      <div className="dsmp-actions">
+        {canSave ? <button type="button" role="menuitem" disabled={locked} onClick={() => show('add')}
+          title={t('saveCurrent')} aria-label={t('saveCurrent')}>
+          <IconPlusOutlineRegular aria-hidden="true" size={16} /><span>{t('saveCurrent')}</span>
+        </button> : <span className="dsmp-heading">{t('presets')}</span>}
+        {(presets.length > 0 || !canSave) && <button type="button" role="menuitem" disabled={locked}
+          onClick={() => show('list')} aria-label={t('manage')} title={t('manage')}>
+          <IconSettingsOutlineRegular aria-hidden="true" size={16} />
+        </button>}
+      </div>
       {presets.length > 0 && <div className="dsmp-choices">
         {presets.map(p => {
           const checked = current !== null && sameChoice(current, p)
@@ -45,16 +55,6 @@ export function PresetMenu(props: Props) {
           )
         })}
       </div>}
-      <div className="dsmp-actions">
-        {canSave && <button type="button" role="menuitem" disabled={locked} onClick={() => show('add')}
-          title={t('saveCurrent')} aria-label={t('saveCurrent')}>
-          <IconPlusOutlineRegular aria-hidden="true" size={16} /><span>{t('saveCurrent')}</span>
-        </button>}
-        {(presets.length > 0 || !canSave) && <button type="button" role="menuitem" disabled={locked}
-          onClick={() => show('list')} aria-label={t('manage')} title={t('manage')}>
-          <IconSettingsOutlineRegular aria-hidden="true" size={16} />{!canSave && <span>{t('manage')}</span>}
-        </button>}
-      </div>
     </div>
   )
 }
@@ -76,6 +76,7 @@ const MENU_STYLE = `
 .dsmp-caption { color: var(--dsw-alias-label-tertiary); font-size: 12px; line-height: 16px; }
 .dsmp-actions { display: flex; flex: none; align-items: center; }
 .dsmp-actions button { width: auto; min-width: 0; }
-.dsmp-actions button:first-child { flex: 1; }
+.dsmp-actions > :first-child { flex: 1; }
+.dsmp-heading { padding-inline: 7px; color: var(--dsw-alias-label-tertiary); font-size: 11px; line-height: 16px; font-weight: 500; }
 .dsmp-actions svg { flex: none; color: var(--dsw-alias-label-secondary); }
 `
