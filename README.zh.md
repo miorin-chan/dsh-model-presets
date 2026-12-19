@@ -48,6 +48,6 @@
 ## 实拍截图
 
 <picture> <source media="(prefers-color-scheme: dark)" srcset="docs/assets/screenshots/main-dark.png"> <img
-width="234" alt="模型菜单显示三档预设滑块，当前位置为 Medium" src="docs/assets/screenshots/main-light.png"> </picture>
+width="286" alt="模型菜单显示三档预设滑块，当前位置为 Medium" src="docs/assets/screenshots/main-light.png"> </picture>
 
 [项目文档](docs/README.md)
