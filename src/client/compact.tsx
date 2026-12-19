@@ -131,17 +131,19 @@ const STYLE = `
 .dsmp-compact { color: var(--dsw-alias-label-primary); --dsmp-accent: var(--dsw-alias-state-business-primary, var(--dsw-alias-link)); }
 .dsmp-compact button { display: flex; align-items: center; justify-content: center; gap: 3px; cursor: pointer;
   border: 0; padding: 0; background: transparent; color: inherit; font: inherit; border-radius: var(--dsw-radius-sm); min-width: 0; }
-.dsmp-compact button:disabled { cursor: default; color: var(--dsw-alias-label-dimmed); }
+.dsmp-compact button:disabled { cursor: default; }
+/* Keep the team shortcut's colors steady while a model change briefly locks the panel. */
+.dsmp-compact[aria-busy=false] button:disabled, .dsmp-compact .dsmp-option:disabled { color: var(--dsw-alias-label-dimmed); }
 .dsmp-compact button:focus-visible { outline: 2px solid var(--dsw-focus-ring-color, currentColor); outline-offset: -2px; }
 @media (hover: hover) { .dsmp-compact button:enabled:hover { background: var(--dsw-alias-interactive-bg-hover); } }
 .dsmp-card { box-sizing: border-box; position: relative; height: 96px; padding: 4px 8px; }
 .dsmp-head { display: grid; grid-template-columns: 28px minmax(0, 1fr) 28px; align-items: start; height: 48px;
   --dsmp-accent-text: color-mix(in srgb, var(--dsmp-accent) 72%, var(--dsw-alias-label-primary)); }
 .dsmp-head .dsmp-icon, .dsmp-compact .dsmp-add { width: 28px; height: 26px; color: var(--dsw-alias-label-secondary); }
-.dsmp-head .dsmp-icon[aria-pressed=true]:enabled {
+.dsmp-head .dsmp-icon[aria-pressed=true] {
   color: var(--dsmp-accent-text);
   background: color-mix(in srgb, var(--dsmp-accent) 14%, transparent); }
-.dsmp-head .dsmp-icon[aria-pressed=true]:disabled { background: color-mix(in srgb, var(--dsmp-accent) 8%, transparent); }
+.dsmp-compact[aria-busy=false] .dsmp-icon[aria-pressed=true]:disabled { background: color-mix(in srgb, var(--dsmp-accent) 8%, transparent); }
 .dsmp-head .dsmp-icon[aria-busy=true] { cursor: progress; }
 .dsmp-head .dsmp-icon[aria-pressed=true]:enabled:hover { background: color-mix(in srgb, var(--dsmp-accent) 22%, transparent); }
 .dsmp-head svg, .dsmp-option svg { flex: none; }

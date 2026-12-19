@@ -98,6 +98,11 @@ export function PresetSlider({ selectionKey, items, selected, disabled, label, u
   }
 
   if (items.length < 2) return null
+  // Both sets of dots stay fixed. The moving fill reveals the light dots only as it passes them.
+  const dots = <span className="dsmp-dots">
+    {items.map((item, i) => <span key={i} className="dsmp-stop" data-unavailable={item.disabled || undefined}
+      style={{ left: position(i) }} />)}
+  </span>
   return <div ref={slider} className="dsmp-slider" role="slider" tabIndex={locked ? -1 : 0}
     aria-label={label} aria-disabled={locked} aria-valuemin={0} aria-valuemax={items.length}
     aria-valuenow={index + 1} aria-valuetext={value} onKeyDown={keyDown}
@@ -112,10 +117,11 @@ export function PresetSlider({ selectionKey, items, selected, disabled, label, u
     <style>{STYLE}</style>
     <span className="dsmp-track" aria-hidden="true">
       <span className="dsmp-stops" ref={stops}>
-        {index >= 0 && <span className="dsmp-fill" style={{ width: `calc(${position(index)} + 15px)` }} />}
-        {items.map((item, i) => <span key={i} className="dsmp-stop" data-past={i <= index || undefined}
-          data-unavailable={item.disabled || undefined} style={{ left: position(i) }} />)}
-        {index >= 0 && <span className="dsmp-thumb" style={{ left: position(index) }} />}
+        {dots}
+        {index >= 0 && <span className="dsmp-fill" style={{ width: `calc(${position(index)} + 15px)` }}>
+          <span className="dsmp-covered">{dots}</span>
+          <span className="dsmp-thumb" />
+        </span>}
       </span>
     </span>
   </div>
@@ -124,21 +130,26 @@ export function PresetSlider({ selectionKey, items, selected, disabled, label, u
 const STYLE = `
 .dsmp-slider { flex: none; --move: 135ms cubic-bezier(.2,.72,.28,1); display: flex; height: 40px; align-items: center;
   border-radius: 999px; corner-shape: round; touch-action: none; user-select: none; cursor: pointer; }
-.dsmp-slider[aria-disabled=true] { cursor: default; opacity: .65; }
+.dsmp-slider[aria-disabled=true] { cursor: default; }
+.dsmp-compact[aria-busy=false] .dsmp-slider[aria-disabled=true] { opacity: .65; }
+.dsmp-compact[aria-busy=true] .dsmp-slider { cursor: progress; }
 .dsmp-slider:focus-visible {
   outline: var(--dsw-focus-ring-width, 2px) solid var(--dsw-focus-ring-color, var(--dsw-alias-label-primary)); outline-offset: -2px; }
 .dsmp-track { width: 100%; height: 26px; position: relative; border-radius: 999px; corner-shape: round; pointer-events: none;
   background: color-mix(in srgb, var(--dsw-alias-label-primary) 10%, var(--dsw-alias-bg-layer-2)); }
-.dsmp-stops { position: absolute; inset: 0 15px; }
-.dsmp-fill { position: absolute; left: -15px; height: 100%; border-radius: 13px 0 0 13px; corner-shape: round;
-  background: var(--dsmp-accent); transition: width var(--move); }
+.dsmp-stops { position: absolute; inset: 0 15px; container-type: inline-size; }
+.dsmp-dots { position: absolute; left: 0; width: 100cqw; height: 100%; }
+.dsmp-fill { position: absolute; left: -15px; height: 100%; transition: width var(--move); }
+.dsmp-covered { position: absolute; inset: 0; overflow: hidden; border-radius: 13px 0 0 13px; corner-shape: round;
+  background: var(--dsmp-accent); }
+.dsmp-covered .dsmp-dots { left: 15px; }
 /* Like the native switch, opt out of DSH's global superellipse on each circular element. */
 .dsmp-stop, .dsmp-thumb { position: absolute; top: 50%; transform: translate(-50%,-50%); border-radius: 50%; corner-shape: round; }
 .dsmp-stop { width: 4px; height: 4px; background: var(--dsw-alias-label-primary); opacity: .3; }
-.dsmp-stop[data-past] { background: var(--dsw-alias-label-on-color); opacity: .45; }
+.dsmp-covered .dsmp-stop { background: var(--dsw-alias-label-on-color); opacity: .45; }
 .dsmp-stop[data-unavailable] { width: 7px; height: 7px; box-sizing: border-box; border: 1px solid var(--dsw-alias-label-secondary);
   background: var(--dsw-alias-bg-overlay); opacity: 1; }
-.dsmp-thumb { width: 30px; height: 30px; background: var(--dsw-alias-label-on-color);
-  box-shadow: 0 0 0 .5px var(--dsw-alias-border-l2), 0 1px 3px var(--dsw-alias-border-l1); transition: left var(--move); }
+.dsmp-thumb { left: 100%; width: 30px; height: 30px; background: var(--dsw-alias-label-on-color);
+  box-shadow: 0 0 0 .5px var(--dsw-alias-border-l2), 0 1px 3px var(--dsw-alias-border-l1); }
 @media (prefers-reduced-motion: reduce) { .dsmp-slider { --move: 0s; } }
 `
