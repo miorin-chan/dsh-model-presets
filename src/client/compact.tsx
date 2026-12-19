@@ -126,14 +126,6 @@ function Panel(props: Props & { form: ReturnType<typeof usePresets>; state: Mode
 }
 
 const STYLE = `
-/* Reuse the model button's position-anchor and vertical inset only in our pane. */
-[data-model-menu]:has(.dsmp-compact) {
-  --dsmp-width: min(272px, calc(100vw - 24px));
-  width: var(--dsmp-width);
-  left: clamp(12px, anchor(center) - var(--dsmp-width) / 2, 100% - var(--dsmp-width) - 12px);
-  right: auto;
-  justify-self: start;
-}
 .dsmp-compact { color: var(--dsw-alias-label-primary); --dsmp-accent: var(--dsw-alias-state-business-primary, var(--dsw-alias-link)); }
 .dsmp-compact button { display: flex; align-items: center; justify-content: center; gap: 3px; cursor: pointer;
   border: 0; padding: 0; background: transparent; color: inherit; font: inherit; border-radius: var(--dsw-radius-sm); min-width: 0; }

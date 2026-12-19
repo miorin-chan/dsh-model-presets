@@ -2,7 +2,7 @@ import { useCallback, useSyncExternalStore } from 'react'
 import type { UseSessions } from '@deepseek-ai/dsh-client-ui-session/client'
 import type { PropsLocale } from '@deepseek-ai/dsh-client-ui-slots/client'
 import { Manager } from './manager.js'
-import { NS, savePresets, type Groups, type Preset, type PresetForm } from './presets.js'
+import { NS, savePresets, sliderAvailable, type Groups, type Preset, type PresetForm } from './presets.js'
 
 export interface DialogRequest {
   start: 'list' | 'add'
@@ -53,11 +53,20 @@ interface OverlayProps extends PropsLocale<typeof NS> {
 
 export function PresetOverlay({ dialog, presetForm, t, useSessions }: OverlayProps) {
   const request = useSyncExternalStore(dialog.subscribe, dialog.getSnapshot)
-  if (!request) return null
-  return <Editor request={request} presetForm={presetForm} dialog={dialog} t={t} useSessions={useSessions} />
+  const { ready, presets, revision, writable, slider, save } = usePresets(presetForm)
+  return <>
+    {ready && sliderAvailable(slider, presets) && <style>{MENU_POSITION}</style>}
+    {request && <Manager {...request} {...{ presets, revision, writable, slider, save, t, useSessions }} onClose={dialog.close} />}
+  </>
 }
 
-function Editor({ request, presetForm, dialog, t, useSessions }: OverlayProps & { request: DialogRequest }) {
-  const { presets, revision, writable, slider, save } = usePresets(presetForm)
-  return <Manager {...request} {...{ presets, revision, writable, slider, save, t, useSessions }} onClose={dialog.close} />
+// The host unmounts both preset slots when drilling into model, effort or team settings.
+// Keep their shared surface anchored between the viewport gutters throughout navigation.
+const MENU_POSITION = `
+@supports (justify-self: anchor-center) {
+  [data-model-menu][role] { left: 12px; right: 12px; justify-self: anchor-center; }
 }
+[data-model-menu]:has(.dsmp-compact, .dsmp-menu) {
+  width: min(272px, calc(100vw - 24px));
+}
+`
