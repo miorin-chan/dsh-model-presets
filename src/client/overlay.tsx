@@ -1,4 +1,5 @@
 import { useCallback, useSyncExternalStore } from 'react'
+import type { UseSessions } from '@deepseek-ai/dsh-client-ui-session/client'
 import type { PropsLocale } from '@deepseek-ai/dsh-client-ui-slots/client'
 import { Manager } from './manager.js'
 import { NS, savePresets, type Groups, type Preset, type PresetForm } from './presets.js'
@@ -45,17 +46,18 @@ export function usePresets(form: PresetForm) {
 }
 
 interface OverlayProps extends PropsLocale<typeof NS> {
+  useSessions: UseSessions
   dialog: ReturnType<typeof createDialog>
   presetForm: PresetForm
 }
 
-export function PresetOverlay({ dialog, presetForm, t }: OverlayProps) {
+export function PresetOverlay({ dialog, presetForm, t, useSessions }: OverlayProps) {
   const request = useSyncExternalStore(dialog.subscribe, dialog.getSnapshot)
   if (!request) return null
-  return <Editor request={request} presetForm={presetForm} dialog={dialog} t={t} />
+  return <Editor request={request} presetForm={presetForm} dialog={dialog} t={t} useSessions={useSessions} />
 }
 
-function Editor({ request, presetForm, dialog, t }: OverlayProps & { request: DialogRequest }) {
+function Editor({ request, presetForm, dialog, t, useSessions }: OverlayProps & { request: DialogRequest }) {
   const { presets, revision, writable, slider, save } = usePresets(presetForm)
-  return <Manager {...request} {...{ presets, revision, writable, slider, save, t }} onClose={dialog.close} />
+  return <Manager {...request} {...{ presets, revision, writable, slider, save, t, useSessions }} onClose={dialog.close} />
 }

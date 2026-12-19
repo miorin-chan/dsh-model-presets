@@ -11,7 +11,8 @@ const compiled = await build({
   },
   bundle: true, write: false, platform: 'node', format: 'esm',
 })
-const { sameChoice, describe, compactCaption, offeredEfforts, choosePreset, savePresets, saveSlider, sliderAvailable, recentChoices, RECENT_LIMIT } =
+const { sameChoice, describe, compactCaption, offeredEfforts, choosePreset, savePresets, saveSlider, sliderAvailable,
+  recentChoices, availableSuggestions, sameSuggestions, RECENT_LIMIT } =
   await import(`data:text/javascript;base64,${Buffer.from(compiled.outputFiles[0].contents).toString('base64')}`)
 
 const auto = { provider: 'a', model: 'nova' }
@@ -187,6 +188,34 @@ test('recent summaries count last requests only, use host order for ties and omi
     { preset: high, count: 2 }, { preset: auto, count: 1 }, { preset: other, count: 1 },
   ])
   assert.deepEqual(recentChoices(history([])), [])
+})
+
+test('recommendations skip saved combinations, preserving different providers and efforts in usage order', () => {
+  const recent = recentChoices(history([auto, high, high, mini, other, other, other].map(used)))
+  const saved = [{ ...other, name: 'legacy' }, mini]
+  const rows = availableSuggestions(recent, saved, groups, t)
+  assert.deepEqual(rows.map(row => row.preset), [high, auto])
+  assert.deepEqual(rows.map(row => row.count), [2, 1])
+  assert.deepEqual(availableSuggestions(recent, [...saved, high, auto], groups, t), [])
+  assert.deepEqual(availableSuggestions(recent, [high, auto], groups, t).map(row => row.preset), [other, mini])
+  assert.equal(saved.length, 2)
+})
+
+test('unavailable combinations leave no gaps ahead of usable recommendations', () => {
+  const list = history([{ ...auto, provider: 'gone' }, { ...auto, model: 'gone' },
+    { ...auto, reasoningEffort: 'gone' }, high].map(used))
+  const recent = recentChoices(list)
+  assert.deepEqual(availableSuggestions(recent, [], groups, t).map(row => row.preset), [high])
+  assert.deepEqual(availableSuggestions(recent, [], [], t), [])
+  assert.deepEqual(availableSuggestions([], [], groups, t), [])
+})
+
+test('the session selector reacts to a new combination, order or count, ignoring unrelated changes', () => {
+  const rows = recentChoices(history([used(high), used(other)]))
+  assert.ok(sameSuggestions(rows, structuredClone(rows)))
+  assert.ok(!sameSuggestions(rows, rows.toReversed()))
+  assert.ok(!sameSuggestions(rows, rows.slice(1)))
+  assert.ok(!sameSuggestions(rows, recentChoices(history([used(high), used(high), used(other)]))))
 })
 
 test('stop after 50 ordinary sessions even if a summary is cold', () => {

@@ -1,15 +1,18 @@
 import { useId, useLayoutEffect, useRef, useState, type FormEvent } from 'react'
+import type { UseSessions } from '@deepseek-ai/dsh-client-ui-session/client'
 import {
   Button, IconPlusOutlineRegular, Modal, StateDot,
 } from '@deepseek-ai/dsh-client-ui-primitives'
 import type { Translate } from './labels.js'
 import { Editor, PositionPicker } from './manager-editor.js'
 import { PresetList, Summary } from './manager-list.js'
+import { RecentPresets } from './recent-presets.js'
 import {
   describe, sameChoice, type Groups, type Preset, type SaveResult,
 } from './presets.js'
 
 interface ManagerProps {
+  useSessions: UseSessions
   t: Translate
   groups: Groups
   presets: readonly Preset[]
@@ -32,7 +35,7 @@ type FocusTarget = 'add' | 'cancel' | 'editor' | {
 }
 
 /** The list always comes from the Settings form. Only the in-progress edit owns a copy. */
-export function Manager({ t, groups, presets, revision, current, start, writable, slider, save, onClose }: ManagerProps) {
+export function Manager({ t, groups, presets, revision, current, start, writable, slider, save, onClose, useSessions }: ManagerProps) {
   const firstGroup = groups.find(group => group.models.length)
   const first: Preset | undefined = firstGroup && { provider: firstGroup.id, model: firstGroup.models[0].id }
   const [panel, setPanel] = useState<Panel | undefined>(() => start === 'add'
@@ -53,7 +56,7 @@ export function Manager({ t, groups, presets, revision, current, start, writable
     focus.current = undefined
     const root = body.current
     let element: HTMLElement | null | undefined
-    if (target === 'editor') element = root?.querySelector('[data-modal-autofocus], button:enabled')
+    if (target === 'editor') element = root?.querySelector('[data-modal-autofocus]') ?? root?.querySelector('button:enabled')
     else if (target === 'add') element = addButton.current
     else if (target !== 'cancel') {
       const row = root?.querySelectorAll<HTMLElement>('[data-row-key]')[target.index]
@@ -74,6 +77,12 @@ export function Manager({ t, groups, presets, revision, current, start, writable
     : duplicate >= 0 ? t('duplicateAt', { index: duplicate + 1 }) : editing && !draft ? t('unavailable')
       : draft && describe(groups, draft, t).unavailable
   const problem = busy ? undefined : validation ?? (error && t(error))
+
+  function changeDraft(preset: Preset) {
+    if (!editing || locked || conflict) return
+    setError(undefined)
+    setPanel({ ...panel, preset })
+  }
 
   function show(next: Panel | undefined, target: FocusTarget) {
     focus.current = target
@@ -163,8 +172,9 @@ export function Manager({ t, groups, presets, revision, current, start, writable
       ) : (
         <form className="dsmp-fields" id={formId} onSubmit={submit}>
           {deleting ? <Summary {...describe(groups, panel.preset, t)} /> : draft && <>
-            <Editor t={t} groups={groups} value={draft} locked={locked}
-              change={preset => { if (!conflict) setError(undefined); setPanel({ ...panel, preset }) }} />
+            {panel.index === undefined && <RecentPresets mode="draft" {...{ t, groups, presets, useSessions }}
+              selected={draft} disabled={locked || !!conflict} choose={changeDraft} />}
+            <Editor t={t} groups={groups} value={draft} locked={locked || !!conflict} change={changeDraft} />
             {position !== undefined && (slider || panel.index !== undefined) && <PositionPicker t={t} groups={groups} locked={locked || !!conflict}
               slider={slider} others={presets.filter((_, i) => i !== panel.index)} position={position}
               change={position => { if (!conflict) setError(undefined); setPanel({ ...panel, position }) }} />}
