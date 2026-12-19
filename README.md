@@ -4,7 +4,10 @@
 
 Open the model menu in the composer and choose **Save selection as preset**.
 Each preset switches the provider, model and reasoning effort together.
-Use the top right button to edit, reorder or remove presets.
+Open **Manage presets** at the top right.
+Click a preset to edit it or use the trash icon to delete it.
+Drag the handle to reorder, or focus it and press ↑ or ↓.
+Esc cancels a drag.
 
 ## Use the slider
 

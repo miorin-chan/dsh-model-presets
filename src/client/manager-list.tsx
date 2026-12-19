@@ -1,17 +1,18 @@
-import { useEffect, useState, type DragEvent } from 'react'
+import { useMemo } from 'react'
 import {
-  AnimatedRows, Button, IconChevronDownOutlineRegular, IconChevronUpOutlineRegular,
-  IconDragDotsFillRegular, IconEditOutlineRegular, IconTrashOutlineRegular, useRowDragPreview,
+  AnimatedRows, Button, IconDragDotsFillRegular, IconEditOutlineRegular, IconTrashOutlineRegular,
 } from '@deepseek-ai/dsh-client-ui-primitives'
 import type { Translate } from './labels.js'
 import { choiceKey, describe, type Groups, type Preset } from './presets.js'
+import { rowOffset } from './reorder.js'
+import { usePresetDrag, type Move } from './use-preset-drag.js'
 
 export function Summary({ title, detail, unavailable }: ReturnType<typeof describe>) {
-  return <div className="dsmp-summary">
-    <div className="dsmp-summary-title">{title}</div>
-    {detail && <div>{detail}</div>}
-    {unavailable && <div className="dsmp-issue">{unavailable}</div>}
-  </div>
+  return <span className="dsmp-summary">
+    <span className="dsmp-summary-title">{title}</span>
+    {detail && <span>{detail}</span>}
+    {unavailable && <span className="dsmp-issue">{unavailable}</span>}
+  </span>
 }
 
 interface ListProps {
@@ -22,85 +23,59 @@ interface ListProps {
   locked: boolean
   edit: (index: number) => void
   remove: (index: number) => void
-  move: (from: number, to: number, revision: number) => void
-}
-
-type Drag = { from: number; revision: number; to: number }
-
-/** Resolve the gap under the pointer into the insertion index after removing the source. */
-function destination(event: DragEvent, from: number, index: number) {
-  const { top, height } = event.currentTarget.getBoundingClientRect()
-  const gap = index + Number(event.clientY >= top + height / 2)
-  return gap > from ? gap - 1 : gap
+  move: Move
 }
 
 export function PresetList({ t, groups, presets, revision, locked, edit, remove, move }: ListProps) {
-  const [drag, setDrag] = useState<Drag>()
-  const preview = useRowDragPreview('dsmp-drag-preview')
   const draggable = !locked && presets.length > 1
-  const finishDrag = () => {
-    preview.clear()
-    setDrag(undefined)
-  }
-  // A remote edit can remove the drag source before the browser dispatches dragend.
-  useEffect(() => {
-    if (drag && (drag.revision !== revision || !draggable)) {
-      preview.clear()
-      setDrag(undefined)
-    }
-  }, [drag, revision, draggable, preview])
-
-  if (!presets.length) return <div className="dsmp-empty">{t('empty')}</div>
-  const keys = presets.map(choiceKey)
-  const rowKeys = keys.map((key, i) => keys.indexOf(key) === i ? key : `${key}:${i}`)
-  return <AnimatedRows className="dsmp-rows" role="list" label={t('presets')}
-    rowKeys={rowKeys} ready resetKey="dsmp">
-    {presets.map((preset, index) => {
-      const key = choiceKey(preset)
+  const { preview, start, track, drop, cancel } = usePresetDrag(draggable, revision, move)
+  // Pointer frames only change row offsets. Keep catalog lookups out of that path.
+  const rows = useMemo(() => {
+    const keys = presets.map(choiceKey)
+    return presets.map((preset, index) => {
+      const key = keys[index]
+      const first = keys.indexOf(key)
       const summary = describe(groups, preset, t)
-      const drop = drag && !locked && drag.revision === revision && drag.to === index && drag.from !== index
-        ? drag.from < index ? 'after' : 'before' : undefined
-      const actions = [
-        { id: 'moveUp', Icon: IconChevronUpOutlineRegular, run: () => move(index, index - 1, revision), disabled: index === 0 },
-        { id: 'moveDown', Icon: IconChevronDownOutlineRegular, run: () => move(index, index + 1, revision), disabled: index === presets.length - 1 },
-        { id: 'edit', Icon: IconEditOutlineRegular, run: () => edit(index), disabled: false },
-        { id: 'remove', Icon: IconTrashOutlineRegular, run: () => remove(index), disabled: false },
-      ] as const
-      return <div role="listitem" className="dsmp-row" key={rowKeys[index]} data-row-key={key}
-        data-drop={drop} data-dragging={drag?.from === index || undefined}
-        onDragOver={event => {
-          if (!drag || !draggable) return
-          event.preventDefault()
-          event.dataTransfer.dropEffect = 'move'
-          const to = destination(event, drag.from, index)
-          if (to !== drag.to) setDrag({ ...drag, to })
-        }}
-        onDrop={event => {
-          if (!drag || !draggable) return
-          event.preventDefault()
-          finishDrag()
-          move(drag.from, destination(event, drag.from, index), drag.revision)
-        }}>
-        <div className="dsmp-grip" draggable={draggable} title={draggable ? t('drag') : undefined}
-          onDragStart={event => {
-            if (!draggable) return event.preventDefault()
-            event.dataTransfer.effectAllowed = 'move'
-            event.dataTransfer.setData('application/x-dsh-model-preset', String(index))
-            preview.start(event, event.currentTarget.parentElement ?? undefined)
-            setDrag({ from: index, revision, to: index })
-          }} onDragEnd={finishDrag}>
+      const issue = first === index ? summary.unavailable : t('duplicateAt', { index: first + 1 })
+      const name = [summary.title, summary.detail, issue].filter(Boolean).join(' · ')
+      return { key: first === index ? key : `${key}:${index}`, summary, issue, name }
+    })
+  }, [presets, groups, t])
+  if (!presets.length) return <div className="dsmp-empty">{t('empty')}</div>
+  return <AnimatedRows className="dsmp-rows" role="list" label={t('presets')}
+    rowKeys={rows.map(row => row.key)} ready={!preview} resetKey="dsmp">
+    {rows.map(({ key, summary, issue, name }, index) => {
+      const lifted = preview?.from === index
+      return <div role="listitem" className="dsmp-row" key={key} data-row-key={key}
+        data-dragging={lifted || undefined} style={preview ? { transform: `translateY(${rowOffset(preview, index)}px)` } : undefined}>
+        {presets.length > 1 && <div className="dsmp-grip" data-action="drag" role="slider" aria-orientation="vertical"
+          aria-label={`${t('drag')} · ${name}`} title={t('drag')} aria-disabled={!draggable}
+          aria-valuemin={1} aria-valuemax={presets.length} aria-valuenow={(lifted ? preview.to : index) + 1}
+          tabIndex={draggable ? 0 : -1} onPointerDown={event => start(event, index)} onPointerMove={track}
+          onPointerUp={drop} onPointerCancel={cancel} onLostPointerCapture={cancel} onBlur={cancel}
+          onKeyDown={event => {
+            if (!draggable || event.nativeEvent.isComposing || event.ctrlKey || event.altKey || event.metaKey) return
+            if (event.key === 'Escape') {
+              if (cancel()) event.preventDefault()
+              return
+            }
+            const to = event.key === 'ArrowUp' ? index - 1 : event.key === 'ArrowDown' ? index + 1
+              : event.key === 'Home' ? 0 : event.key === 'End' ? presets.length - 1 : undefined
+            if (to === undefined) return
+            event.preventDefault()
+            if (!preview && !event.repeat) void move(index, to, revision)
+          }}>
           <IconDragDotsFillRegular size={16} aria-hidden="true" />
-        </div>
-        <Summary {...summary} unavailable={keys.indexOf(key) === index ? summary.unavailable
-          : t('duplicateAt', { index: keys.indexOf(key) + 1 })} />
-        <div className="dsmp-row-actions">
-          {actions.map(({ id, Icon, disabled, run }) => (
-            <Button key={id} size="sm" data-action={id} className={id === 'remove' ? 'dsmp-danger' : undefined}
-              aria-label={`${t(id)} ${summary.title} ${summary.detail}`} title={t(id)} disabled={locked || disabled} onClick={run}>
-              <Icon size={16} aria-hidden="true" />
-            </Button>
-          ))}
-        </div>
+        </div>}
+        <button type="button" className="dsmp-edit" data-action="edit" aria-label={`${t('edit')} · ${name}`}
+          title={t('edit')} disabled={locked} onClick={() => edit(index)}>
+          <Summary {...summary} unavailable={issue} />
+          <IconEditOutlineRegular size={16} aria-hidden="true" />
+        </button>
+        <Button size="sm" data-action="remove" className="dsmp-remove" aria-label={`${t('remove')} · ${name}`}
+          title={t('remove')} disabled={locked} onClick={() => remove(index)}>
+          <IconTrashOutlineRegular size={16} aria-hidden="true" />
+        </Button>
       </div>
     })}
   </AnimatedRows>

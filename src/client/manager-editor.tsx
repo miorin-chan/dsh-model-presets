@@ -85,26 +85,28 @@ export function Editor({ t, groups, value, locked, change }: {
 }
 
 /** The positions are gaps in the list after removing the item being edited. */
-export function PositionPicker({ t, groups, others, position, locked, change }: {
+export function PositionPicker({ t, groups, others, position, locked, slider, change }: {
   t: Translate
   groups: Groups
   others: readonly Preset[]
+  slider: boolean
   position: number
   locked: boolean
   change: (index: number) => void
 }) {
+  if (!others.length) return null
   const count = others.length + 1
   const options = Array.from({ length: count }, (_, index) => {
-    const step = t('step', { index: index + 1, count })
+    const step = slider ? t('step', { index: index + 1, count }) : `${index + 1} / ${count}`
     const next = others[index]
-    if (!next) return { id: String(index), name: others.length ? `${step} · ${t('last')}` : step }
+    if (!next) return { id: String(index), name: slider ? `${step} · ${t('last')}` : step }
     const { title, detail } = describe(groups, next, t)
     const before = t('before', { preset: [title, detail].filter(Boolean).join(' · ') })
     return { id: String(index), name: `${step} · ${before}` }
   })
   return <div>
     <Picker t={t} label={t('position')} id={String(position)} options={options}
-      disabled={locked || !others.length} select={id => change(Number(id))} />
-    <div className="dsmp-order-hint">{t('orderHint')}</div>
+      disabled={locked} select={id => change(Number(id))} />
+    {slider && <div className="dsmp-order-hint">{t('orderHint')}</div>}
   </div>
 }
