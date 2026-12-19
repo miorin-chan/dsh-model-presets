@@ -23,7 +23,8 @@ If the current model is unavailable, DSH opens its model picker first.
 - Drag to preview each step and release to switch.
   You can also preview with the arrow keys, confirm with Enter or Space, and cancel with Esc.
 - Click the effort at the top or the top left button to return to the native menu.
-  Choose **Preset slider** there to go back.
+  **Manage presets** is at the top.
+  Choose **Preset slider** just below it to go back.
 - In a root session, click the agents icon at the top right to toggle **Agent teamwork**.
   The icon lights up when teamwork is on. The native menu keeps the same setting.
   After the first model request, turning teamwork off requires confirmation.

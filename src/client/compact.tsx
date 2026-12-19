@@ -135,10 +135,11 @@ const STYLE = `
 .dsmp-compact button:focus-visible { outline: 2px solid var(--dsw-focus-ring-color, currentColor); outline-offset: -2px; }
 @media (hover: hover) { .dsmp-compact button:enabled:hover { background: var(--dsw-alias-interactive-bg-hover); } }
 .dsmp-card { box-sizing: border-box; position: relative; height: 96px; padding: 4px 8px; }
-.dsmp-head { display: grid; grid-template-columns: 28px minmax(0, 1fr) 28px; align-items: start; height: 48px; }
+.dsmp-head { display: grid; grid-template-columns: 28px minmax(0, 1fr) 28px; align-items: start; height: 48px;
+  --dsmp-accent-text: color-mix(in srgb, var(--dsmp-accent) 72%, var(--dsw-alias-label-primary)); }
 .dsmp-head .dsmp-icon, .dsmp-compact .dsmp-add { width: 28px; height: 26px; color: var(--dsw-alias-label-secondary); }
 .dsmp-head .dsmp-icon[aria-pressed=true]:enabled {
-  color: color-mix(in srgb, var(--dsmp-accent) 72%, var(--dsw-alias-label-primary));
+  color: var(--dsmp-accent-text);
   background: color-mix(in srgb, var(--dsmp-accent) 14%, transparent); }
 .dsmp-head .dsmp-icon[aria-pressed=true]:disabled { background: color-mix(in srgb, var(--dsmp-accent) 8%, transparent); }
 .dsmp-head .dsmp-icon[aria-busy=true] { cursor: progress; }
@@ -149,7 +150,7 @@ const STYLE = `
 .dsmp-center { display: flex; flex-direction: column; align-items: center; min-width: 0; }
 .dsmp-center button { max-width: 100%; padding-inline: 4px; }
 .dsmp-center .dsmp-effort { height: 26px; font-size: 15px; line-height: 20px; font-weight: 500;
-  color: color-mix(in srgb, var(--dsmp-accent) 72%, var(--dsw-alias-label-primary)); }
+  color: var(--dsmp-accent-text); }
 .dsmp-center .dsmp-name { box-sizing: border-box; height: 22px; padding-inline-start: 19px;
   font-size: 13px; line-height: 18px; font-weight: 400; color: var(--dsw-alias-label-secondary); }
 .dsmp-compact bdi, .dsmp-compact small { display: block; white-space: nowrap; text-overflow: ellipsis; overflow: hidden; }

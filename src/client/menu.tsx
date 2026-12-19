@@ -33,34 +33,36 @@ export function PresetMenu(props: Props) {
   )
   if (!ready || (!writable && presets.length === 0)) return null
   const locked = props.locked || pending !== null || routable === null
-  const canSave = writable && current && !presets.some(p => sameChoice(p, current))
-    && !describe(groups, current, t).unavailable
+  const hasSlider = sliderAvailable(slider, presets)
   const show = (start: 'list' | 'add') => {
     if (locked) return
     props.dismiss()
     open({ start, groups, current: current ?? undefined })
   }
-  if (sliderAvailable(slider, presets)) return (
+  const manageLabel = t('manage')
+  const manage = <button type="button" role="menuitem" disabled={locked} onClick={() => show('list')}
+    aria-label={manageLabel} title={hasSlider ? undefined : manageLabel}>
+    {hasSlider && <span>{manageLabel}</span>}
+    <IconSettingsOutlineRegular aria-hidden="true" size={16} />
+  </button>
+  if (hasSlider) return (
     <div className="dsmp-menu dsmp-links" role="group" aria-label={t('presets')}>
       <style>{MENU_STYLE}</style>
+      {manage}
       <SliderEntry {...props} />
-      <button type="button" role="menuitem" disabled={locked} onClick={() => show('list')}>
-        <span>{t('manage')}</span><IconSettingsOutlineRegular size={16} aria-hidden="true" />
-      </button>
     </div>
   )
+  const canSave = writable && current && !presets.some(p => sameChoice(p, current))
+    && !describe(groups, current, t).unavailable
   return (
-    <div className="dsmp-menu" role="group" aria-label={t('presets')}>
+    <div className="dsmp-menu dsmp-list" role="group" aria-label={t('presets')}>
       <style>{MENU_STYLE}</style>
       <div className="dsmp-actions">
         {canSave ? <button type="button" role="menuitem" disabled={locked} onClick={() => show('add')}
           title={t('saveCurrent')} aria-label={t('saveCurrent')}>
           <IconPlusOutlineRegular aria-hidden="true" size={16} /><span>{t('saveCurrent')}</span>
         </button> : <span className="dsmp-heading">{t('presets')}</span>}
-        {(presets.length > 0 || !canSave) && <button type="button" role="menuitem" disabled={locked}
-          onClick={() => show('list')} aria-label={t('manage')} title={t('manage')}>
-          <IconSettingsOutlineRegular aria-hidden="true" size={16} />
-        </button>}
+        {(presets.length > 0 || !canSave) && manage}
       </div>
       {presets.length > 0 && <div className="dsmp-choices">
         {presets.map((p, i) => {
@@ -85,7 +87,13 @@ export function PresetMenu(props: Props) {
 }
 
 const MENU_STYLE = `
-.dsmp-menu { display: flex; flex-direction: column; min-height: 0; border-top: .5px solid var(--dsw-alias-border-l1); margin-top: 3px; padding-top: 3px; }
+.dsmp-menu { display: flex; flex-direction: column; min-height: 0; }
+/* DSH appends options after its model and effort rows. Rotate the last group to the top
+   as a unit, keeping the host's circular arrow-key sequence intact. */
+[data-model-menu]:has(.dsmp-links) { reading-flow: flex-visual; }
+.dsmp-links { order: -1; border-bottom: .5px solid var(--dsw-alias-border-l1); margin-bottom: 3px; padding-bottom: 3px;
+  overflow-y: auto; overscroll-behavior: contain; }
+.dsmp-list { border-top: .5px solid var(--dsw-alias-border-l1); margin-top: 3px; padding-top: 3px; }
 /* Keep up to four 44px choices visible without squeezing the built-in rows. */
 .dsmp-choices { min-height: 0; max-height: min(176px, 32dvh); overflow-y: auto; overscroll-behavior: contain; }
 .dsmp-menu button { display: flex; width: 100%; box-sizing: border-box; align-items: center; gap: 6px; border: none; min-height: 34px;
@@ -98,13 +106,13 @@ const MENU_STYLE = `
 .dsmp-menu button:disabled, .dsmp-menu button:disabled .dsmp-caption { color: var(--dsw-alias-label-dimmed); cursor: default; }
 .dsmp-copy { display: flex; flex: 1; flex-direction: column; min-width: 0; }
 .dsmp-copy > span, .dsmp-actions span, .dsmp-links span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.dsmp-links { overflow-y: auto; overscroll-behavior: contain; }
+.dsmp-links button { padding: 0 8px; line-height: 20px; }
 .dsmp-links span { flex: 1; }
-.dsmp-links svg { flex: none; color: var(--dsw-alias-label-secondary); }
+.dsmp-links svg, .dsmp-actions svg { flex: none; color: var(--dsw-alias-label-secondary); }
+.dsmp-links [data-model-menu-pane] svg { color: var(--dsw-alias-label-tertiary); }
 .dsmp-caption { color: var(--dsw-alias-label-tertiary); font-size: 12px; line-height: 16px; }
 .dsmp-actions { display: flex; flex: none; align-items: center; }
 .dsmp-actions button { width: auto; min-width: 0; }
 .dsmp-actions > :first-child { flex: 1; }
 .dsmp-heading { padding-inline: 7px; color: var(--dsw-alias-label-tertiary); font-size: 11px; line-height: 16px; font-weight: 500; }
-.dsmp-actions svg { flex: none; color: var(--dsw-alias-label-secondary); }
 `
