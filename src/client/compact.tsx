@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef, useState, useSyncExternalStore, type KeyboardEvent as ReactKeyboardEvent } from 'react'
 import type { PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots/client'
 import type { ModelDirectory, ModelDirectoryState } from '@deepseek-ai/dsh-client-ui-model-selection/client'
-import { IconCheckOutlineRegular, IconChevronRightOutlineRegular, IconPlusOutlineRegular } from '@deepseek-ai/dsh-client-ui-primitives'
+import { IconCheckOutlineRegular, IconChevronRightOutlineRegular, IconPlusOutlineRegular, IconSettingsOutlineRegular } from '@deepseek-ai/dsh-client-ui-primitives'
 import { NS, choiceKey, choosePreset, compactCaption, describe, sameChoice, sliderAvailable } from './presets.js'
 import { type PresetActions, usePresets } from './overlay.js'
 import { PresetSlider } from './slider.js'
@@ -98,7 +98,7 @@ function Panel(props: Props & { form: ReturnType<typeof usePresets>; state: Mode
     </> : <div className="dsmp-card">
       <div className="dsmp-head">
         <button type="button" className="dsmp-icon" title={t('manual')} aria-label={t('manual')} onClick={manual}>
-          <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2 6h4m4 0h8M2 14h8m4 0h4"/><circle cx="8" cy="6" r="2"/><circle cx="12" cy="14" r="2"/></svg>
+          <svg className="dsmp-manual" viewBox="0 0 20 20" aria-hidden="true"><path d="M2 6h4m4 0h8M2 14h8m4 0h4"/><circle cx="8" cy="6" r="2"/><circle cx="12" cy="14" r="2"/></svg>
         </button>
         <div className="dsmp-center">
           <button type="button" className="dsmp-effort" title={`${level} · ${t('manual')}`}
@@ -111,7 +111,7 @@ function Panel(props: Props & { form: ReturnType<typeof usePresets>; state: Mode
           </button>
         </div>
         <button type="button" className="dsmp-icon" title={t('manage')} aria-label={t('manage')} disabled={locked} onClick={() => manage('list')}>
-          <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M7 5h10M7 10h10M7 15h10M3 5h.5M3 10h.5M3 15h.5"/></svg>
+          <IconSettingsOutlineRegular size={16} aria-hidden="true" />
         </button>
       </div>
       {canSave && preview === null && <button className="dsmp-add" type="button" onClick={() => manage('add')}
@@ -126,8 +126,14 @@ function Panel(props: Props & { form: ReturnType<typeof usePresets>; state: Mode
 }
 
 const STYLE = `
-/* The host contributes 4px of padding on each side of its detail pane. */
-[data-model-menu]:has(.dsmp-compact) { width: min(272px, calc(100vw - 24px)); }
+/* Reuse the model button's position-anchor and vertical inset only in our pane. */
+[data-model-menu]:has(.dsmp-compact) {
+  --dsmp-width: min(272px, calc(100vw - 24px));
+  width: var(--dsmp-width);
+  left: clamp(12px, anchor(center) - var(--dsmp-width) / 2, 100% - var(--dsmp-width) - 12px);
+  right: auto;
+  justify-self: start;
+}
 .dsmp-compact { color: var(--dsw-alias-label-primary); --dsmp-accent: var(--dsw-alias-state-business-primary, var(--dsw-alias-link)); }
 .dsmp-compact button { display: flex; align-items: center; justify-content: center; gap: 3px; cursor: pointer;
   border: 0; padding: 0; background: transparent; color: inherit; font: inherit; border-radius: var(--dsw-radius-sm); min-width: 0; }
@@ -138,13 +144,14 @@ const STYLE = `
 .dsmp-head { display: grid; grid-template-columns: 28px minmax(0, 1fr) 28px; align-items: start; height: 48px; }
 .dsmp-head .dsmp-icon, .dsmp-compact .dsmp-add { width: 28px; height: 26px; color: var(--dsw-alias-label-secondary); }
 .dsmp-head svg, .dsmp-option svg { flex: none; }
-.dsmp-icon svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; }
+.dsmp-manual { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; }
 .dsmp-card .dsmp-add { position: absolute; inset-inline-end: 8px; top: 30px; height: 22px; }
 .dsmp-center { display: flex; flex-direction: column; align-items: center; min-width: 0; }
 .dsmp-center button { max-width: 100%; padding-inline: 4px; }
 .dsmp-center .dsmp-effort { height: 26px; font-size: 15px; line-height: 20px; font-weight: 500;
   color: color-mix(in srgb, var(--dsmp-accent) 72%, var(--dsw-alias-label-primary)); }
-.dsmp-center .dsmp-name { height: 22px; font-size: 13px; line-height: 18px; font-weight: 400; color: var(--dsw-alias-label-secondary); }
+.dsmp-center .dsmp-name { box-sizing: border-box; height: 22px; padding-inline-start: 19px;
+  font-size: 13px; line-height: 18px; font-weight: 400; color: var(--dsw-alias-label-secondary); }
 .dsmp-compact bdi, .dsmp-compact small { display: block; white-space: nowrap; text-overflow: ellipsis; overflow: hidden; }
 .dsmp-compact .dsmp-back { height: 30px; padding-inline: 8px; font-size: 12px; color: var(--dsw-alias-label-secondary); }
 .dsmp-compact .dsmp-option { width: 100%; text-align: start; padding: 5px 8px; font-size: 13px; line-height: 18px; }
