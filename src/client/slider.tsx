@@ -123,20 +123,22 @@ export function PresetSlider({ selectionKey, items, selected, disabled, label, u
 
 const STYLE = `
 .dsmp-slider { flex: none; --move: 135ms cubic-bezier(.2,.72,.28,1); display: flex; height: 40px; align-items: center;
-  border-radius: 16px; touch-action: none; user-select: none; cursor: pointer; }
+  border-radius: 999px; corner-shape: round; touch-action: none; user-select: none; cursor: pointer; }
 .dsmp-slider[aria-disabled=true] { cursor: default; opacity: .65; }
 .dsmp-slider:focus-visible {
   outline: var(--dsw-focus-ring-width, 2px) solid var(--dsw-focus-ring-color, var(--dsw-alias-label-primary)); outline-offset: -2px; }
-.dsmp-track { width: 100%; height: 26px; position: relative; border-radius: 16px; pointer-events: none;
-  background: color-mix(in srgb, var(--dsw-alias-label-primary) 12%, var(--dsw-alias-bg-overlay)); filter: grayscale(1); }
+.dsmp-track { width: 100%; height: 26px; position: relative; border-radius: 999px; corner-shape: round; pointer-events: none;
+  background: color-mix(in srgb, var(--dsw-alias-label-primary) 10%, var(--dsw-alias-bg-layer-2)); }
 .dsmp-stops { position: absolute; inset: 0 15px; }
-.dsmp-fill { position: absolute; left: -15px; height: 100%; border-radius: 16px 0 0 16px;
-  background: color-mix(in srgb, var(--dsw-alias-label-primary) 66%, #616161); transition: width var(--move); }
-.dsmp-stop, .dsmp-thumb { position: absolute; top: 50%; transform: translate(-50%,-50%); border-radius: 50%; }
+.dsmp-fill { position: absolute; left: -15px; height: 100%; border-radius: 13px 0 0 13px; corner-shape: round;
+  background: var(--dsmp-accent); transition: width var(--move); }
+/* Like the native switch, opt out of DSH's global superellipse on each circular element. */
+.dsmp-stop, .dsmp-thumb { position: absolute; top: 50%; transform: translate(-50%,-50%); border-radius: 50%; corner-shape: round; }
 .dsmp-stop { width: 4px; height: 4px; background: var(--dsw-alias-label-primary); opacity: .3; }
-.dsmp-stop[data-past] { background: var(--dsw-alias-bg-overlay); opacity: .45; }
+.dsmp-stop[data-past] { background: var(--dsw-alias-label-on-color); opacity: .45; }
 .dsmp-stop[data-unavailable] { width: 7px; height: 7px; box-sizing: border-box; border: 1px solid var(--dsw-alias-label-secondary);
   background: var(--dsw-alias-bg-overlay); opacity: 1; }
-.dsmp-thumb { width: 30px; height: 30px; background: #fcfcfc; box-shadow: 0 0 0 .5px #0002, 0 1px 3px #0001; transition: left var(--move); }
+.dsmp-thumb { width: 30px; height: 30px; background: var(--dsw-alias-label-on-color);
+  box-shadow: 0 0 0 .5px var(--dsw-alias-border-l2), 0 1px 3px var(--dsw-alias-border-l1); transition: left var(--move); }
 @media (prefers-reduced-motion: reduce) { .dsmp-slider { --move: 0s; } }
 `

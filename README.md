@@ -3,25 +3,24 @@
 [简体中文](README.zh.md)
 
 Open the model menu in the composer and choose **Save selection as preset**.
-Click a row to apply its provider, model and reasoning effort together.
-Click the gear above the list to open **Manage presets** and edit, reorder or remove entries.
-Presets show the model and effort.
-Custom names are no longer supported.
+Each preset switches the provider, model and reasoning effort together.
+Use the top right button to edit, reorder or remove presets.
 
 ## Use the slider
 
 Expand **Plugins → Session Modular Improvement Plan → Model presets**,
 or open **Model presets** for a standalone installation.
-Turn on **Use preset slider** and arrange the presets from low to high, starting on the left.
-The switch is off by default and preserves your order.
+**Use preset slider** is on by default.
 With at least two presets and no duplicates, the model menu opens directly to the slider.
-Otherwise it shows the list.
+The first preset is on the left. Turn the switch off to keep the list.
+Changing this setting preserves your order.
+If the current model is unavailable, DSH opens its model picker first.
 
 - Drag to preview each step and release to switch.
   You can also preview with the arrow keys, confirm with Enter or Space, and cancel with Esc.
-- Click the model name to see the list or the top right button to manage presets.
-  Click the top left button or the effort below the model name to return to the native menu.
+- Click the effort at the top or the top left button to return to the native menu.
   Choose **Preset slider** there to go back.
+- Click the model name on the second line to see all presets.
 - Selecting a model or effort manually closes the native menu.
   The next time you open it, the slider shows the matching preset.
   If nothing matches, the thumb disappears and you can click the plus button to save the selection.

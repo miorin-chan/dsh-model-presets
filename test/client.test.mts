@@ -104,9 +104,6 @@ test('volatile configuration round-trips ordered routes and rejects invalid fiel
   const read = presets => Config({ presets }).presets.get()
   const valid = [{ provider: 'p', model: 'org/m', name: 'Quick', reasoningEffort: 'low' }, { provider: 'p', model: 'org/m' }]
   assert.deepEqual(Config({}).presets.get(), [])
-  assert.equal(Config({}).usePresetSlider.get(), false)
-  assert.equal(Config({ usePresetSlider: true }).usePresetSlider.get(), true)
-  assert.equal(Config({ presets: structuredClone(valid) }).usePresetSlider.get(), false)
   assert.deepEqual(read(structuredClone(valid)), valid)
   for (const field of ['provider', 'model', 'reasoningEffort']) {
     assert.throws(() => read([{ ...valid[0], [field]: '  ' }]), new RegExp(`${field} expect string`))
@@ -114,6 +111,16 @@ test('volatile configuration round-trips ordered routes and rejects invalid fiel
   assert.throws(() => read([{ model: 'm' }]), /provider missing required/)
   assert.throws(() => read([{ ...valid[0], name: 'a'.repeat(81) }]), /name expected string length/)
   assert.throws(() => read('invalid'), /expect.*array/i)
+})
+
+test('the slider defaults on for new and legacy configs and respects an explicit opt-out', () => {
+  const presets = [{ provider: 'a', model: 'first', name: 'Legacy' }, { provider: 'b', model: 'second' }]
+  assert.equal(Config({}).usePresetSlider.get(), true)
+  for (const flag of [undefined, false, true]) {
+    const config = Config({ presets: structuredClone(presets), ...(flag === undefined ? {} : { usePresetSlider: flag }) })
+    assert.equal(config.usePresetSlider.get(), flag ?? true)
+    assert.deepEqual(config.presets.get(), presets)
+  }
 })
 
 test('Host gives the custom form ownership and returns its cleanup', () => {

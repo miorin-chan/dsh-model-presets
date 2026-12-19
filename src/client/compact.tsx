@@ -34,7 +34,7 @@ function Panel(props: Props & { form: ReturnType<typeof usePresets>; state: Mode
   })
   const shown = preview === null ? choice : presets[preview]
   const caption = shown ? compactCaption(groups, shown, t) : { model: t('model'), level: t('noEffort') }
-  const reason = preview === null ? undefined : rows[preview]?.unavailable
+  const level = (preview === null ? undefined : rows[preview]?.unavailable) ?? caption.level
   const canSave = writable && !locked && current && index < 0 && !describe(groups, current, t).unavailable
   const identity = current && choiceKey(current)
   useLayoutEffect(() => { setPreview(null) }, [identity, locked])
@@ -101,12 +101,13 @@ function Panel(props: Props & { form: ReturnType<typeof usePresets>; state: Mode
           <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2 6h4m4 0h8M2 14h8m4 0h4"/><circle cx="8" cy="6" r="2"/><circle cx="12" cy="14" r="2"/></svg>
         </button>
         <div className="dsmp-center">
-          <button type="button" className="dsmp-name" title={`${caption.model} · ${t('presets')}`}
-            aria-label={`${caption.model} · ${t('presets')}`} onClick={() => setList(true)}>
-            <bdi>{caption.model}</bdi><IconChevronRightOutlineRegular size={12} aria-hidden="true" />
+          <button type="button" className="dsmp-effort" title={`${level} · ${t('manual')}`}
+            aria-label={`${level} · ${t('manual')}`} onClick={manual}>
+            <bdi>{level}</bdi>
           </button>
-          <button type="button" className="dsmp-effort" title={`${caption.level} · ${t('manual')}`} onClick={manual}>
-            <bdi>{caption.level}</bdi>
+          <button type="button" className="dsmp-name" title={`${caption.model} · ${t('presets')}`}
+            aria-label={`${caption.model} · ${t('presets')}`} onClick={() => { setPreview(null); setList(true) }}>
+            <bdi>{caption.model}</bdi><IconChevronRightOutlineRegular size={12} aria-hidden="true" />
           </button>
         </div>
         <button type="button" className="dsmp-icon" title={t('manage')} aria-label={t('manage')} disabled={locked} onClick={() => manage('list')}>
@@ -117,7 +118,6 @@ function Panel(props: Props & { form: ReturnType<typeof usePresets>; state: Mode
         title={t('saveCurrent')} aria-label={t('saveCurrent')}><IconPlusOutlineRegular size={14} aria-hidden="true" /></button>}
       <PresetSlider selectionKey={identity} items={rows} disabled={locked} selected={index} label={t('slider')}
         unmatched={t('unmatched')} onPreview={setPreview} onCommit={commit} />
-      {reason && <span className="dsmp-reason" aria-hidden="true">{reason}</span>}
       <span role="status" className="dsmp-sr">
         {preview !== null ? [t('preview'), rows[preview]?.label, t('step', { index: preview + 1, count: rows.length })].join(' · ') : ''}
       </span>
@@ -128,7 +128,7 @@ function Panel(props: Props & { form: ReturnType<typeof usePresets>; state: Mode
 const STYLE = `
 /* The host contributes 4px of padding on each side of its detail pane. */
 [data-model-menu]:has(.dsmp-compact) { width: min(272px, calc(100vw - 24px)); }
-.dsmp-compact { color: var(--dsw-alias-label-primary); }
+.dsmp-compact { color: var(--dsw-alias-label-primary); --dsmp-accent: var(--dsw-alias-state-business-primary, var(--dsw-alias-link)); }
 .dsmp-compact button { display: flex; align-items: center; justify-content: center; gap: 3px; cursor: pointer;
   border: 0; padding: 0; background: transparent; color: inherit; font: inherit; border-radius: var(--dsw-radius-sm); min-width: 0; }
 .dsmp-compact button:disabled { cursor: default; color: var(--dsw-alias-label-dimmed); }
@@ -142,14 +142,13 @@ const STYLE = `
 .dsmp-card .dsmp-add { position: absolute; inset-inline-end: 8px; top: 30px; height: 22px; }
 .dsmp-center { display: flex; flex-direction: column; align-items: center; min-width: 0; }
 .dsmp-center button { max-width: 100%; padding-inline: 4px; }
-.dsmp-center .dsmp-name { height: 26px; font-size: 15px; font-weight: 600; }
-.dsmp-center .dsmp-effort, .dsmp-compact .dsmp-back { height: 22px; font-size: 12px; color: var(--dsw-alias-label-secondary); }
+.dsmp-center .dsmp-effort { height: 26px; font-size: 15px; line-height: 20px; font-weight: 500;
+  color: color-mix(in srgb, var(--dsmp-accent) 72%, var(--dsw-alias-label-primary)); }
+.dsmp-center .dsmp-name { height: 22px; font-size: 13px; line-height: 18px; font-weight: 400; color: var(--dsw-alias-label-secondary); }
 .dsmp-compact bdi, .dsmp-compact small { display: block; white-space: nowrap; text-overflow: ellipsis; overflow: hidden; }
-.dsmp-compact .dsmp-back { height: 30px; padding-inline: 8px; }
+.dsmp-compact .dsmp-back { height: 30px; padding-inline: 8px; font-size: 12px; color: var(--dsw-alias-label-secondary); }
 .dsmp-compact .dsmp-option { width: 100%; text-align: start; padding: 5px 8px; font-size: 13px; line-height: 18px; }
 .dsmp-option span { min-width: 0; flex: 1; }
 .dsmp-option small { font-size: 12px; color: var(--dsw-alias-label-secondary); }
 .dsmp-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-.dsmp-reason { position: absolute; inset: 30px 6px auto; background: var(--dsw-alias-bg-overlay); text-align: center; pointer-events: none;
-  line-height: 22px; font-size: 12px; white-space: nowrap; text-overflow: ellipsis; overflow: hidden; }
 `

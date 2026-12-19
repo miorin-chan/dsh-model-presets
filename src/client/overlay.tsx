@@ -39,7 +39,7 @@ export function usePresets(form: PresetForm) {
   const ready = snapshot.status === 'ready' && snapshot.revision !== undefined
   return {
     ready, writable: ready && snapshot.writable, revision: snapshot.revision ?? 0,
-    slider: snapshot.value?.usePresetSlider === true,
+    slider: snapshot.value?.usePresetSlider ?? true,
     presets: snapshot.value?.presets ?? [], save, status: snapshot.status,
   }
 }

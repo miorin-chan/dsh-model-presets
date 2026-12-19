@@ -7,7 +7,7 @@ import Schema from '@deepseek-ai/schemastery'
 const identifier = () => Schema.string().pattern(/\S/)
 
 export const Config = Schema.object({
-  usePresetSlider: Schema.boolean().default(false).volatile(),
+  usePresetSlider: Schema.boolean().default(true).volatile(),
   presets: Schema.array(Schema.object({
     provider: identifier().required(),
     model: identifier().required(),

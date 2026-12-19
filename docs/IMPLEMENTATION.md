@@ -2,7 +2,8 @@
 
 ## 预设如何保存
 
-Host 在 `dsh-model-presets` 行声明有序数组 `presets` 和布尔值 `usePresetSlider`，默认分别为空数组和 `false`。
+Host 在 `dsh-model-presets` 行声明有序数组 `presets` 和布尔值 `usePresetSlider`，默认分别为空数组和 `true`。
+客户端用 `?? true` 读取旧配置，保留显式的 `false`。
 独立安装和聚合成员使用同一个行 ID。
 `sameChoice` 和 `choiceKey` 按 `provider`、`model`、`reasoningEffort` 原值判断组合身份。
 省略思考等级表示跟随默认，即使当前默认值与某个显式等级相同，两者也可以分别保存。
@@ -32,6 +33,9 @@ Host 在 `dsh-model-presets` 行声明有序数组 `presets` 和布尔值 `usePr
 
 `PresetSlider` 在首末刻度圆心间计算整档。拖动换档的阈值为半档加上档距的 10%，额外距离最多 3 px。
 26 px 高的轨道和 30 px 白色滑钮共用 40 px 交互区。
+圆形元素和轨道显式设置 `corner-shape: round`，覆盖 DSH 全局超椭圆规则。
+填充采用 `--dsw-alias-state-business-primary`。
+第一行以 15 px 显示思考等级，混入 28% 正文色提升对比度，第二行以 13 px 显示模型名。
 填充和滑钮同步过渡 135 ms，系统要求减少动效时禁用过渡。
 取消、失焦、丢失指针捕获或松手时纵向超出交互区 42 px 以上都会丢弃预览。
 键盘逐档预览跳过不可用项。
