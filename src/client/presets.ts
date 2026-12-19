@@ -7,8 +7,9 @@ import type { Translate } from './labels.js'
 export const NS = 'dsh-model-presets'
 export const PACKAGE_NAME = '@miorin/dsh-model-presets'
 export type Groups = readonly ModelProviderGroup[]
-export type Preset = ModelSelection & { readonly name?: string }
-export type PresetForm = ConfigForm<{ presets: readonly Preset[] }>
+export type Preset = ModelSelection
+export interface PresetConfig { presets: readonly Preset[]; usePresetSlider?: boolean }
+export type PresetForm = ConfigForm<PresetConfig>
 export type SaveResult = 'ok' | 'saveFailed' | 'conflict' | 'readOnly' | 'duplicate'
 
 export function sameChoice(a: Preset, b: Preset): boolean {
@@ -68,28 +69,60 @@ export function describe(groups: Groups, p: Preset, t: Translate) {
   const level = p.reasoningEffort === undefined
     ? model?.reasoning ? t('followDefault') : undefined
     : effort?.name || p.reasoningEffort
-  const name = p.name?.trim()
   return {
-    title: name || modelName,
-    detail: [level, providerLabel, name ? modelName : undefined].filter(Boolean).join(' · '),
+    title: modelName,
+    detail: [level, providerLabel].filter(Boolean).join(' · '),
     unavailable: reason && t(reason),
   }
 }
 
-/** Do not overwrite a newly accepted list using a stale editor's copy. */
-export async function savePresets(form: PresetForm, next: readonly Preset[], revision: number): Promise<SaveResult> {
+export function sliderAvailable(enabled: boolean, presets: readonly Preset[]) {
+  return enabled && presets.length >= 2 && new Set(presets.map(choiceKey)).size === presets.length
+}
+
+export function compactCaption(groups: Groups, p: Preset, t: Translate) {
+  const { model, effort } = resolve(groups, p)
+  const reasoning = model?.reasoning
+  const fallback = reasoning?.efforts.find(e => e.id === reasoning.defaultEffort)?.name ?? reasoning?.defaultEffort
+  const level = effort?.name || p.reasoningEffort || (reasoning
+    ? [fallback, t('followDefault')].filter(Boolean).join(' · ') : t('noEffort'))
+  return { model: model?.name || p.model, level }
+}
+
+/** Never submit a stale snapshot or rewrite the other field alongside a change. */
+async function saveField(form: PresetForm, field: keyof PresetConfig, value: boolean | ReturnType<typeof selection>[], revision: number): Promise<SaveResult> {
   const live = form.getSnapshot()
   if (!live.writable || live.status !== 'ready') return 'readOnly'
   if (live.revision !== revision) return 'conflict'
-  if (new Set(next.map(choiceKey)).size !== next.length) return 'duplicate'
-  const value = next.map(p => ({ ...selection(p), ...p.name?.trim() ? { name: p.name.trim() } : {} }))
   try {
-    const ok = await form.mutate([{ op: 'set', path: ['presets'], value }], revision)
+    const ok = await form.mutate([{ op: 'set', path: [field], value }], revision)
     if (ok) return 'ok'
     return form.getSnapshot().revision !== revision ? 'conflict' : 'saveFailed'
   } catch {
     return 'saveFailed'
   }
+}
+
+export async function savePresets(form: PresetForm, next: readonly Preset[], revision: number): Promise<SaveResult> {
+  // A legacy list may have several duplicate pairs. Allow a repair one row at a time.
+  const keys = next.map(choiceKey)
+  if (new Set(keys).size !== keys.length) {
+    const before = (form.getSnapshot().value?.presets ?? []).map(choiceKey)
+    const duplicates = (items: string[]) => items.filter((key, i) => items.indexOf(key) !== i)
+    const old = duplicates(before)
+    const remaining = duplicates(keys)
+    if (remaining.length >= old.length || remaining.some(key => {
+      const at = old.indexOf(key)
+      if (at < 0) return true
+      old.splice(at, 1)
+      return false
+    })) return 'duplicate'
+  }
+  return saveField(form, 'presets', next.map(selection), revision)
+}
+
+export function saveSlider(form: PresetForm, enabled: boolean, revision: number) {
+  return saveField(form, 'usePresetSlider', enabled, revision)
 }
 
 /** Recheck live state in the click handler. Directory.select sets pending synchronously. */

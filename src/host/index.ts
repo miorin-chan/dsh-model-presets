@@ -7,11 +7,13 @@ import Schema from '@deepseek-ai/schemastery'
 const identifier = () => Schema.string().pattern(/\S/)
 
 export const Config = Schema.object({
+  usePresetSlider: Schema.boolean().default(false).volatile(),
   presets: Schema.array(Schema.object({
     provider: identifier().required(),
     model: identifier().required(),
     reasoningEffort: identifier(),
-    name: Schema.string().max(80),
+    // Read legacy rows unchanged. The custom editor writes selection fields only.
+    name: Schema.string().max(80).hidden(),
   })).default([]).volatile(),
 })
 

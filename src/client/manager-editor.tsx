@@ -1,16 +1,17 @@
 import { useState } from 'react'
-import { Button, IconChevronDownOutlineRegular, Input, isMobileDevice, Menu } from '@deepseek-ai/dsh-client-ui-primitives'
+import { Button, IconChevronDownOutlineRegular, Menu } from '@deepseek-ai/dsh-client-ui-primitives'
 import type { Translate } from './labels.js'
-import { offeredEfforts, optionLabel, providerName, type Groups, type Preset } from './presets.js'
+import { describe, offeredEfforts, optionLabel, providerName, type Groups, type Preset } from './presets.js'
 
 type Option = { id: string; name: string }
 
-function Picker({ t, label, options, id, disabled, select }: {
+function Picker({ t, label, options, id, disabled, select, initialFocus }: {
   t: Translate
   label: string
   options: readonly Option[]
   id: string
   disabled: boolean
+  initialFocus?: boolean
   select: (id: string) => void
 }) {
   const [open, setOpen] = useState(false)
@@ -47,6 +48,7 @@ function Picker({ t, label, options, id, disabled, select }: {
         if (value !== id) select(value)
       }}
       anchor={<Button variant="outline" size="sm" className="dsmp-choice" title={selected}
+        data-modal-autofocus={initialFocus && !disabled && options.length ? '' : undefined}
         aria-label={`${label} ${selected}`} aria-haspopup="menu" aria-expanded={open && !disabled}
         disabled={disabled || !options.length} onClick={() => open ? close() : setOpen(true)}>
         <span>{selected || t('unavailable')}</span><IconChevronDownOutlineRegular size={12} aria-hidden="true" />
@@ -64,26 +66,45 @@ export function Editor({ t, groups, value, locked, change }: {
   const providers = groups.filter(item => item.models.length)
   const group = providers.find(item => item.id === value.provider)
   const efforts = offeredEfforts(groups, value)
-  const { name, provider, model, reasoningEffort } = value
+  const { provider, model, reasoningEffort } = value
   return <>
-    <label className="dsmp-field">
-      <span>{t('name')}</span>
-      <Input data-modal-autofocus={!isMobileDevice() && !locked ? '' : undefined} value={name ?? ''}
-        maxLength={80} placeholder={t('autoName')} disabled={locked} autoComplete="off"
-        onChange={event => change({ ...value, name: event.target.value })} />
-    </label>
-    <Picker t={t} label={t('provider')} id={provider} disabled={locked}
+    <Picker t={t} label={t('provider')} id={provider} disabled={locked} initialFocus
       options={providers.map(item => ({ id: item.id, name: providerName(item, t) }))}
       select={id => {
         const first = providers.find(item => item.id === id)?.models[0]
-        if (first) change({ name, provider: id, model: first.id })
+        if (first) change({ provider: id, model: first.id })
       }} />
     <Picker t={t} label={t('model')} id={model} disabled={locked} options={group?.models ?? []}
-      select={id => change({ name, provider, model: id })} />
+      select={id => change({ provider, model: id })} />
     {(efforts.length > 0 || reasoningEffort !== undefined) && (
       <Picker t={t} label={t('effort')} id={reasoningEffort ?? ''} disabled={locked}
         options={[{ id: '', name: t('followDefault') }, ...efforts]}
-        select={id => change({ name, provider, model, ...(id ? { reasoningEffort: id } : {}) })} />
+        select={id => change({ provider, model, ...(id ? { reasoningEffort: id } : {}) })} />
     )}
   </>
+}
+
+/** The positions are gaps in the list after removing the item being edited. */
+export function PositionPicker({ t, groups, others, position, locked, change }: {
+  t: Translate
+  groups: Groups
+  others: readonly Preset[]
+  position: number
+  locked: boolean
+  change: (index: number) => void
+}) {
+  const count = others.length + 1
+  const options = Array.from({ length: count }, (_, index) => {
+    const step = t('step', { index: index + 1, count })
+    const next = others[index]
+    if (!next) return { id: String(index), name: others.length ? `${step} · ${t('last')}` : step }
+    const { title, detail } = describe(groups, next, t)
+    const before = t('before', { preset: [title, detail].filter(Boolean).join(' · ') })
+    return { id: String(index), name: `${step} · ${before}` }
+  })
+  return <div>
+    <Picker t={t} label={t('position')} id={String(position)} options={options}
+      disabled={locked || !others.length} select={id => change(Number(id))} />
+    <div className="dsmp-order-hint">{t('orderHint')}</div>
+  </div>
 }

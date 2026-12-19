@@ -3,10 +3,10 @@ import {
   Button, IconPlusOutlineRegular, Modal, StateDot,
 } from '@deepseek-ai/dsh-client-ui-primitives'
 import type { Translate } from './labels.js'
-import { Editor } from './manager-editor.js'
+import { Editor, PositionPicker } from './manager-editor.js'
 import { PresetList, Summary } from './manager-list.js'
 import {
-  choiceKey, describe, sameChoice, selection, type Groups, type Preset, type SaveResult,
+  choiceKey, describe, sameChoice, type Groups, type Preset, type SaveResult,
 } from './presets.js'
 
 interface ManagerProps {
@@ -17,12 +17,13 @@ interface ManagerProps {
   current?: Preset
   start: 'list' | 'add'
   writable: boolean
+  slider: boolean
   save: (next: readonly Preset[], revision: number) => Promise<SaveResult>
   onClose: () => void
 }
 
 type Panel =
-  | { kind: 'edit'; revision: number; index?: number; preset?: Preset }
+  | { kind: 'edit'; revision: number; index?: number; position?: number; preset?: Preset }
   | { kind: 'remove'; revision: number; index: number; preset: Preset }
 
 type FocusTarget = 'add' | 'cancel' | 'editor' | {
@@ -31,7 +32,7 @@ type FocusTarget = 'add' | 'cancel' | 'editor' | {
 }
 
 /** The list always comes from the Settings form. Only the in-progress edit owns a copy. */
-export function Manager({ t, groups, presets, revision, current, start, writable, save, onClose }: ManagerProps) {
+export function Manager({ t, groups, presets, revision, current, start, writable, slider, save, onClose }: ManagerProps) {
   const firstGroup = groups.find(group => group.models.length)
   const first: Preset | undefined = firstGroup && { provider: firstGroup.id, model: firstGroup.models[0].id }
   const [panel, setPanel] = useState<Panel | undefined>(() => start === 'add'
@@ -67,10 +68,11 @@ export function Manager({ t, groups, presets, revision, current, start, writable
   const editing = panel?.kind === 'edit'
   const deleting = panel?.kind === 'remove'
   const draft = editing ? panel.preset ?? first : undefined
-  const duplicate = editing && draft && presets.some((item, index) => index !== panel.index && sameChoice(item, draft))
+  const duplicate = editing && draft ? presets.findIndex((item, index) => index !== panel.index && sameChoice(item, draft)) : -1
+  const position = editing ? panel.position ?? panel.index ?? presets.length : undefined
   const conflict = panel && (panel.revision !== revision || error === 'conflict')
   const validation = !writable ? t('readOnly') : conflict ? t('conflict')
-    : duplicate ? t('duplicate') : editing && !draft ? t('unavailable')
+    : duplicate >= 0 ? t('duplicateAt', { index: duplicate + 1 }) : editing && !draft ? t('unavailable')
       : draft && describe(groups, draft, t).unavailable
   const problem = busy ? undefined : validation ?? (error && t(error))
 
@@ -118,11 +120,10 @@ export function Manager({ t, groups, presets, revision, current, start, writable
       const next = presets.filter((_, i) => i !== panel.index)
       const neighbor = next[panel.index] ?? next[panel.index - 1]
       void commit(next, expected, neighbor ? { preset: neighbor, action: 'edit' } : 'add')
-    } else if (draft) {
-      const name = draft.name?.trim()
-      const preset = { ...selection(draft), ...(name ? { name } : {}) }
-      const next = index === undefined ? [...presets, preset] : presets.map((item, i) => i === index ? preset : item)
-      void commit(next, expected, { preset, action: 'edit' })
+    } else if (draft && position !== undefined) {
+      const next = presets.filter((_, i) => i !== index)
+      next.splice(position, 0, draft)
+      void commit(next, expected, { preset: draft, action: 'edit' })
     }
   }
 
@@ -157,16 +158,20 @@ export function Manager({ t, groups, presets, revision, current, start, writable
     onClose={close} className="dsmp-manager" contentClassName="dsmp-content scrollable" footer={footer}>
     <style>{MANAGER_STYLE}</style>
     <div ref={body} className="dsmp-body" aria-busy={busy}>
+      {slider && !panel && presets.length > 0 && <div className="dsmp-order-hint">{t('orderHint')}</div>}
       {!panel ? (
         <PresetList t={t} groups={groups} presets={presets} revision={revision} locked={locked} move={move}
           edit={index => show({ kind: 'edit', revision, index, preset: presets[index] }, 'editor')}
           remove={index => show({ kind: 'remove', revision, index, preset: presets[index] }, 'cancel')} />
       ) : (
         <form className="dsmp-fields" id={formId} onSubmit={submit}>
-          {deleting ? <Summary {...describe(groups, panel.preset, t)} named={!!panel.preset.name} /> : draft && (
+          {deleting ? <Summary {...describe(groups, panel.preset, t)} /> : draft && <>
             <Editor t={t} groups={groups} value={draft} locked={locked}
               change={preset => { if (!conflict) setError(undefined); setPanel({ ...panel, preset }) }} />
-          )}
+            {slider && position !== undefined && <PositionPicker t={t} groups={groups} locked={locked || !!conflict}
+              others={presets.filter((_, i) => i !== panel.index)} position={position}
+              change={position => { if (!conflict) setError(undefined); setPanel({ ...panel, position }) }} />}
+          </>}
         </form>
       )}
     </div>
@@ -196,6 +201,7 @@ const MANAGER_STYLE = `
 .dsmp-row[data-drop=after]::after { bottom: 0; }
 .dsmp-row[data-drop=before]::after { top: 0; }
 .dsmp-summary, .dsmp-empty { color: var(--dsw-alias-label-secondary); font-size: 12px; line-height: 18px; overflow-wrap: anywhere; }
+.dsmp-order-hint { margin-block-start: 5px; color: var(--dsw-alias-label-secondary); font-size: 12px; line-height: 18px; }
 .dsmp-summary-title { font-size: 13.5px; line-height: 20px; font-weight: 500; color: var(--dsw-alias-label-primary); }
 .dsmp-issue { font-size: 12px; line-height: 18px; overflow-wrap: anywhere; color: var(--dsw-alias-state-error-primary); }
 .dsmp-row-actions { display: flex; flex-wrap: wrap; }

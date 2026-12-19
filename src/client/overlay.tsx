@@ -2,7 +2,6 @@ import { useCallback, useSyncExternalStore } from 'react'
 import type { PropsLocale } from '@deepseek-ai/dsh-client-ui-slots/client'
 import { Manager } from './manager.js'
 import { NS, savePresets, type Groups, type Preset, type PresetForm } from './presets.js'
-import { TITLE_STYLE } from './title.js'
 
 export interface DialogRequest {
   start: 'list' | 'add'
@@ -40,6 +39,7 @@ export function usePresets(form: PresetForm) {
   const ready = snapshot.status === 'ready' && snapshot.revision !== undefined
   return {
     ready, writable: ready && snapshot.writable, revision: snapshot.revision ?? 0,
+    slider: snapshot.value?.usePresetSlider === true,
     presets: snapshot.value?.presets ?? [], save, status: snapshot.status,
   }
 }
@@ -56,9 +56,6 @@ export function PresetOverlay({ dialog, presetForm, t }: OverlayProps) {
 }
 
 function Editor({ request, presetForm, dialog, t }: OverlayProps & { request: DialogRequest }) {
-  const { presets, revision, writable, save } = usePresets(presetForm)
-  return <>
-    <style>{TITLE_STYLE}</style>
-    <Manager {...request} {...{ presets, revision, writable, save, t }} onClose={dialog.close} />
-  </>
+  const { presets, revision, writable, slider, save } = usePresets(presetForm)
+  return <Manager {...request} {...{ presets, revision, writable, slider, save, t }} onClose={dialog.close} />
 }

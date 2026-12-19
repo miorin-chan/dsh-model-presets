@@ -52,7 +52,10 @@ function client() {
 
 test('only registers additive slots, opens the same editor, and tears everything down', async () => {
   const env = client()
-  assert.deepEqual([...env.slots.keys()], ['shell.overlay', 'conversation.input.model.options', 'plugins.bundle.config'])
+  assert.deepEqual([...env.slots.keys()], ['shell.overlay', 'conversation.input.model.pane', 'conversation.input.model.options', 'plugins.bundle.config'])
+  const pane = env.slots.get('conversation.input.model.pane')
+  assert.equal(pane.key, id)
+  assert.equal(pane.inject('test').directory, env.directory)
   assert.ok(plugin.inject.includes('modelDirectories') && plugin.inject.includes('configForms'))
   const menu = env.slots.get('conversation.input.model.options')
   assert.equal(menu.id, id)
@@ -101,6 +104,9 @@ test('volatile configuration round-trips ordered routes and rejects invalid fiel
   const read = presets => Config({ presets }).presets.get()
   const valid = [{ provider: 'p', model: 'org/m', name: 'Quick', reasoningEffort: 'low' }, { provider: 'p', model: 'org/m' }]
   assert.deepEqual(Config({}).presets.get(), [])
+  assert.equal(Config({}).usePresetSlider.get(), false)
+  assert.equal(Config({ usePresetSlider: true }).usePresetSlider.get(), true)
+  assert.equal(Config({ presets: structuredClone(valid) }).usePresetSlider.get(), false)
   assert.deepEqual(read(structuredClone(valid)), valid)
   for (const field of ['provider', 'model', 'reasoningEffort']) {
     assert.throws(() => read([{ ...valid[0], [field]: '  ' }]), new RegExp(`${field} expect string`))

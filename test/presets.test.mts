@@ -11,7 +11,7 @@ const compiled = await build({
   },
   bundle: true, write: false, platform: 'node', format: 'esm',
 })
-const { sameChoice, describe, offeredEfforts, choosePreset, savePresets, recentChoices, RECENT_LIMIT } =
+const { sameChoice, describe, compactCaption, offeredEfforts, choosePreset, savePresets, saveSlider, sliderAvailable, recentChoices, RECENT_LIMIT } =
   await import(`data:text/javascript;base64,${Buffer.from(compiled.outputFiles[0].contents).toString('base64')}`)
 
 const auto = { provider: 'a', model: 'nova' }
@@ -30,7 +30,10 @@ test('default and explicit effort stay distinct, even when effective efforts mat
   assert.equal(describe(groups, auto, t).detail, 'followDefault · Local A')
   assert.equal(describe(groups, high, t).detail, 'High · Local A')
   assert.equal(describe(groups, mini, t).detail, 'Local A')
-  assert.equal(describe(groups, { ...high, name: 'Work' }, t).detail, 'High · Local A · Nova')
+  assert.deepEqual(describe(groups, { ...high, name: 'Work' }, t), describe(groups, high, t))
+  assert.deepEqual(compactCaption(groups, { ...high, name: 'Work' }, t), { model: 'Nova', level: 'High' })
+  assert.equal(compactCaption(groups, auto, t).level, 'High · followDefault')
+  assert.equal(compactCaption(groups, mini, t).level, 'noEffort')
 })
 
 test('ambiguous models and providers carry ids, with effort first for a narrow menu', () => {
@@ -39,7 +42,8 @@ test('ambiguous models and providers carry ids, with effort first for a narrow m
   const duplicates = groups.map(g => ({ ...g, name: 'Local', models: entries }))
   assert.equal(describe(duplicates, high, t).title, `nova · ${name}`)
   assert.equal(describe(duplicates, mini, t).title, `mini · ${name}`)
-  assert.equal(describe(duplicates, { ...other, name: 'Work' }, t).detail, `High · b · Local · nova · ${name}`)
+  assert.equal(describe(duplicates, { ...other, name: 'Work' }, t).detail, 'High · b · Local')
+  assert.equal(compactCaption(duplicates, other, t).model, name)
 })
 
 test('only hide off for native built-in routes when it is not their default', () => {
@@ -117,7 +121,33 @@ function form() {
 test('save one ordered revision-checked update and preserve default omission', async () => {
   const f = form()
   assert.equal(await f.save([{ ...other, name: ' Local ', extra: 'omit' }, { ...auto, name: ' ' }, high]), 'ok')
-  assert.deepEqual(f.calls, [[[{ op: 'set', path: ['presets'], value: [{ ...other, name: 'Local' }, auto, high] }], 7]])
+  assert.deepEqual(f.calls, [[[{ op: 'set', path: ['presets'], value: [other, auto, high] }], 7]])
+})
+
+test('only opt in for two or more distinct routes without duplicates', () => {
+  for (const rows of [[], [auto], [auto, { ...auto, name: 'legacy' }], [auto, high, auto]]) {
+    assert.equal(sliderAvailable(true, rows), false)
+  }
+  assert.equal(sliderAvailable(false, [auto, high]), false)
+  assert.equal(sliderAvailable(true, [auto, high, other]), true)
+})
+
+test('legacy duplicate pairs can be repaired individually but cannot be introduced elsewhere', async () => {
+  const f = form()
+  f.state.value = { presets: [auto, auto, high, high] }
+  assert.equal(await f.save([auto, high, other, other]), 'duplicate')
+  assert.equal(await f.save([auto, high, high]), 'ok')
+  assert.equal(f.calls.length, 1)
+})
+
+test('slider toggle never rewrites legacy rows, even on conflict or read-only forms', async () => {
+  const f = form()
+  assert.equal(await saveSlider(f.form, true, 7), 'ok')
+  f.state.revision++
+  assert.equal(await saveSlider(f.form, false, 7), 'conflict')
+  f.state.writable = false
+  assert.equal(await saveSlider(f.form, false, 8), 'readOnly')
+  assert.deepEqual(f.calls, [[[{ op: 'set', path: ['usePresetSlider'], value: true }], 7]])
 })
 
 test('no writes on duplicate, stale, read-only or unloaded state, including delete-all', async () => {

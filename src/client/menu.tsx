@@ -1,21 +1,41 @@
 import type { ModelDirectory, ModelDirectoryState } from '@deepseek-ai/dsh-client-ui-model-selection/client'
 import type { PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots/client'
 import { IconCheckOutlineRegular, IconPlusOutlineRegular, IconSettingsOutlineRegular } from '@deepseek-ai/dsh-client-ui-primitives'
-import { useSyncExternalStore } from 'react'
-import { NS, choiceKey, choosePreset, describe, sameChoice } from './presets.js'
+import { useLayoutEffect, useRef, useSyncExternalStore } from 'react'
+import { NS, choiceKey, choosePreset, describe, sameChoice, sliderAvailable } from './presets.js'
 import { usePresets, type PresetActions } from './overlay.js'
-import { PresetTitle, TITLE_STYLE } from './title.js'
 
 type Props = PropsRuntime<'conversation.input.model.options'> & PropsLocale<typeof NS> & PresetActions
   & { directory: ModelDirectory }
 
+// The same menu surface survives drill-in and Back. Auto-enter only on its first root visit.
+const visited = new WeakSet<Element>()
+
+function SliderEntry({ openPane, t }: Props) {
+  const entry = useRef<HTMLButtonElement>(null)
+  const enter = () => openPane({ key: NS, title: t('slider') })
+  useLayoutEffect(() => {
+    const menu = entry.current?.closest('[role="menu"]')
+    if (!menu || visited.has(menu) || menu.contains(menu.ownerDocument.activeElement)) return
+    visited.add(menu)
+    enter()
+  }, [])
+  return <div className="dsmp-menu">
+    <style>{MENU_STYLE}</style>
+    <button type="button" role="menuitem" ref={entry} data-model-menu-pane={NS} onClick={enter}>
+      {t('slider')}<span aria-hidden="true" style={{ marginInlineStart: 'auto' }}>›</span>
+    </button>
+  </div>
+}
+
 export function PresetMenu(props: Props) {
   const { directory, t, presetForm, open } = props
-  const { ready, writable, presets } = usePresets(presetForm)
+  const { ready, writable, presets, slider } = usePresets(presetForm)
   const { groups, current, pending, routable } = useSyncExternalStore<ModelDirectoryState>(
     directory.store.subscribe, directory.store.getSnapshot,
   )
   if (!ready || (!writable && presets.length === 0)) return null
+  if (sliderAvailable(slider, presets)) return <SliderEntry {...props} />
   const locked = props.locked || pending !== null || routable === null
   const canSave = writable && current && !presets.some(p => sameChoice(p, current))
     && !describe(groups, current, t).unavailable
@@ -26,7 +46,7 @@ export function PresetMenu(props: Props) {
   }
   return (
     <div className="dsmp-menu" role="group" aria-label={t('presets')}>
-      <style>{TITLE_STYLE + MENU_STYLE}</style>
+      <style>{MENU_STYLE}</style>
       <div className="dsmp-actions">
         {canSave ? <button type="button" role="menuitem" disabled={locked} onClick={() => show('add')}
           title={t('saveCurrent')} aria-label={t('saveCurrent')}>
@@ -38,16 +58,16 @@ export function PresetMenu(props: Props) {
         </button>}
       </div>
       {presets.length > 0 && <div className="dsmp-choices">
-        {presets.map(p => {
+        {presets.map((p, i) => {
           const checked = current !== null && sameChoice(current, p)
           const { title, detail, unavailable } = describe(groups, p, t)
           const label = [title, detail, unavailable].filter(Boolean).join(' · ')
           return (
-            <button type="button" role="menuitemradio" key={choiceKey(p)} aria-checked={checked}
+            <button type="button" role="menuitemradio" key={`${i}:${choiceKey(p)}`} aria-checked={checked}
               disabled={locked || !!unavailable} title={label} aria-label={label}
               onClick={() => { void choosePreset(directory, p, props, t) }}>
               <span className="dsmp-copy">
-                <span>{p.name ? <PresetTitle text={title} /> : title}</span>
+                <span>{title}</span>
                 <span className="dsmp-caption">{unavailable ? `${unavailable} · ` : ''}{detail}</span>
               </span>
               {checked && <IconCheckOutlineRegular aria-hidden="true" size={16} />}

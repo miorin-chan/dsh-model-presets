@@ -7,8 +7,9 @@ import type {} from '@deepseek-ai/dsh-client-ui-plugin-manager/client'
 import type {} from '@deepseek-ai/dsh-client-ui-renderer/client'
 import type {} from '@deepseek-ai/dsh-client-ui-session/client'
 import { LABELS, type LabelKey } from './labels.js'
-import { NS, PACKAGE_NAME, type Preset } from './presets.js'
+import { NS, PACKAGE_NAME, type PresetConfig } from './presets.js'
 import { PresetMenu } from './menu.js'
+import { CompactPane } from './compact.js'
 import { createDialog, PresetOverlay } from './overlay.js'
 import { PresetSettings } from './settings.js'
 
@@ -22,7 +23,7 @@ export const inject = ['slots', 'locale', 'configForms', 'modelDirectories', 'se
 
 export function apply(ctx: Context): void {
   ctx.effect(() => ctx.locale.register(NS, LABELS), `${NS}: labels`)
-  const presetForm = ctx.configForms.get<{ presets: readonly Preset[] }>(NS)
+  const presetForm = ctx.configForms.get<PresetConfig>(NS)
 
   // Dismissing the model menu unmounts its rows. The shell owns the editor lifetime.
   ctx.slots.inject('shell.overlay', function* () {
@@ -32,6 +33,10 @@ export function apply(ctx: Context): void {
       name: 'shell.overlay', id: NS, locale: NS,
       inject: () => ({ presetForm, dialog }),
     }, PresetOverlay)
+    yield ctx.slots.inject('conversation.input.model.pane', () => ctx.slots.register({
+      name: 'conversation.input.model.pane', key: NS, locale: NS,
+      inject: sessionId => ({ presetForm, open: dialog.open, directory: ctx.modelDirectories.directoryFor(sessionId) }),
+    }, CompactPane))
     yield ctx.slots.inject('conversation.input.model.options', () => ctx.slots.register({
       name: 'conversation.input.model.options', id: NS, order: 100, locale: NS,
       inject: sessionId => ({ presetForm, open: dialog.open, directory: ctx.modelDirectories.directoryFor(sessionId) }),

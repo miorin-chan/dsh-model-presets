@@ -5,11 +5,10 @@ import {
 } from '@deepseek-ai/dsh-client-ui-primitives'
 import type { Translate } from './labels.js'
 import { choiceKey, describe, type Groups, type Preset } from './presets.js'
-import { PresetTitle } from './title.js'
 
-export function Summary({ title, detail, unavailable, named }: ReturnType<typeof describe> & { named: boolean }) {
+export function Summary({ title, detail, unavailable }: ReturnType<typeof describe>) {
   return <div className="dsmp-summary">
-    <div className="dsmp-summary-title">{named ? <PresetTitle text={title} /> : title}</div>
+    <div className="dsmp-summary-title">{title}</div>
     {detail && <div>{detail}</div>}
     {unavailable && <div className="dsmp-issue">{unavailable}</div>}
   </div>
@@ -52,8 +51,10 @@ export function PresetList({ t, groups, presets, revision, locked, edit, remove,
   }, [drag, revision, draggable, preview])
 
   if (!presets.length) return <div className="dsmp-empty">{t('empty')}</div>
+  const keys = presets.map(choiceKey)
+  const rowKeys = keys.map((key, i) => keys.indexOf(key) === i ? key : `${key}:${i}`)
   return <AnimatedRows className="dsmp-rows" role="list" label={t('presets')}
-    rowKeys={presets.map(choiceKey)} ready resetKey="dsmp">
+    rowKeys={rowKeys} ready resetKey="dsmp">
     {presets.map((preset, index) => {
       const key = choiceKey(preset)
       const summary = describe(groups, preset, t)
@@ -65,7 +66,7 @@ export function PresetList({ t, groups, presets, revision, locked, edit, remove,
         { id: 'edit', Icon: IconEditOutlineRegular, run: () => edit(index), disabled: false },
         { id: 'remove', Icon: IconTrashOutlineRegular, run: () => remove(index), disabled: false },
       ] as const
-      return <div role="listitem" className="dsmp-row" key={key} data-row-key={key}
+      return <div role="listitem" className="dsmp-row" key={rowKeys[index]} data-row-key={key}
         data-drop={drop} data-dragging={drag?.from === index || undefined}
         onDragOver={event => {
           if (!drag || !draggable) return
@@ -90,7 +91,8 @@ export function PresetList({ t, groups, presets, revision, locked, edit, remove,
           }} onDragEnd={finishDrag}>
           <IconDragDotsFillRegular size={16} aria-hidden="true" />
         </div>
-        <Summary {...summary} named={!!preset.name} />
+        <Summary {...summary} unavailable={keys.indexOf(key) === index ? summary.unavailable
+          : t('duplicateAt', { index: keys.indexOf(key) + 1 })} />
         <div className="dsmp-row-actions">
           {actions.map(({ id, Icon, disabled, run }) => (
             <Button key={id} size="sm" data-action={id} className={id === 'remove' ? 'dsmp-danger' : undefined}
