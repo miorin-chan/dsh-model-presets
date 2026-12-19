@@ -32,8 +32,8 @@ If the current model is unavailable, DSH opens its model picker first.
 
 In **New preset**, choose a suggestion under **Recently used** to fill in the form.
 Only available combinations you have not saved appear.
-Review the selection and click **Save**.
-The position you picked stays the same.
+Review the selection and click **Save**. New presets go to the end of the list.
+Reorder them in **Manage presets**.
 
 You can also expand **Recently used** in plugin settings.
 With the slider on, choosing a row opens the form.

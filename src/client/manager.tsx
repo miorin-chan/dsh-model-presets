@@ -70,7 +70,7 @@ export function Manager({ t, groups, presets, revision, current, start, writable
   const deleting = panel?.kind === 'remove'
   const draft = editing ? panel.preset ?? first : undefined
   const duplicate = editing && draft ? presets.findIndex((item, index) => index !== panel.index && sameChoice(item, draft)) : -1
-  const position = editing ? panel.position ?? panel.index ?? presets.length : undefined
+  const position = editing && panel.index !== undefined ? panel.position ?? panel.index : undefined
   const conflict = panel && (panel.revision !== revision || error === 'conflict')
   const validation = !writable ? t('readOnly') : conflict ? t('conflict')
     : duplicate >= 0 ? t('duplicateAt', { index: duplicate + 1 }) : editing && !draft ? t('unavailable')
@@ -126,7 +126,11 @@ export function Manager({ t, groups, presets, revision, current, start, writable
       const next = presets.filter((_, i) => i !== panel.index)
       const neighbor = Math.min(panel.index, next.length - 1)
       void commit(next, expected, neighbor >= 0 ? { index: neighbor, action: 'edit' } : 'add')
-    } else if (draft && position !== undefined) {
+    } else if (draft) {
+      if (position === undefined) {
+        void commit([...presets, draft], expected, { index: presets.length, action: 'edit' })
+        return
+      }
       const next = presets.filter((_, i) => i !== index)
       next.splice(position, 0, draft)
       void commit(next, expected, { index: position, action: 'edit' })
@@ -174,7 +178,7 @@ export function Manager({ t, groups, presets, revision, current, start, writable
             {panel.index === undefined && <RecentPresets mode="draft" {...{ t, groups, presets, useSessions }}
               selected={draft} disabled={locked || !!conflict} choose={changeDraft} />}
             <Editor t={t} groups={groups} value={draft} locked={locked || !!conflict} change={changeDraft} />
-            {position !== undefined && (slider || panel.index !== undefined) && <PositionPicker t={t} groups={groups} locked={locked || !!conflict}
+            {position !== undefined && <PositionPicker t={t} groups={groups} locked={locked || !!conflict}
               slider={slider} others={presets.filter((_, i) => i !== panel.index)} position={position}
               change={position => { if (!conflict) setError(undefined); setPanel({ ...panel, position }) }} />}
           </>}
