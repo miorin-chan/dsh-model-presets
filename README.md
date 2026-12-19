@@ -61,4 +61,10 @@ You can edit or remove the preset. Read-only settings still allow you to select 
 Legacy names are hidden and dropped the next time you save the list.
 Existing combinations keep their order.
 
+## Screenshots
+
+![Model menu showing a three-step preset slider set to Medium](docs/assets/screenshots/main-en-light.png)
+
+[Dark mode](docs/assets/screenshots/main-en-dark.png)
+
 [Project documentation](docs/README.md)

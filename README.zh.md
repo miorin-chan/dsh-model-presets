@@ -45,4 +45,10 @@
 提供方、模型或思考等级不可用时，滑块用空心刻度保留原位置，可在管理页修改或删除。
 设置只读时仍可切换到可用组合。旧版名称不再显示，下次保存预设列表时会移除，原有组合和顺序不受影响。
 
+## 实拍截图
+
+![模型菜单显示三档预设滑块，当前位置为 Medium](docs/assets/screenshots/main-light.png)
+
+[深色模式主图](docs/assets/screenshots/main-dark.png)
+
 [项目文档](docs/README.md)
