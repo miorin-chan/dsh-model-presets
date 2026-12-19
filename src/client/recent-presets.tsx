@@ -1,52 +1,76 @@
 import { useMemo, useState } from 'react'
 import type { UseSessions } from '@deepseek-ai/dsh-client-ui-session/client'
-import { Button, IconCheckOutlineRegular } from '@deepseek-ai/dsh-client-ui-primitives'
+import {
+  Button, DisclosureRow, IconCheckOutlineRegular, IconChevronDownOutlineRegular, IconPlusOutlineRegular, StateDot,
+} from '@deepseek-ai/dsh-client-ui-primitives'
+import { KnobItem } from '@miorin/dsh-plugin-knobs-ui'
 import type { Translate } from './labels.js'
 import { sameChoice, type Groups, type Preset } from './presets.js'
-import { availableSuggestions, recentChoices, RECENT_LIMIT, sameSuggestions } from './recent.js'
+import { availableSuggestions, previewSuggestions, PREVIEW_LIMIT, recentChoices, RECENT_LIMIT, sameSuggestions } from './recent.js'
 
-interface Props {
-  mode: 'draft'
+type Props = {
   t: Translate
   useSessions: UseSessions
   groups: Groups
   presets: readonly Preset[]
   disabled: boolean
-  selected: Preset
   choose: (preset: Preset) => void
-}
+} & ({ mode: 'draft'; selected: Preset } | { mode: 'settings'; saving?: Preset; focusPresets: () => void })
 
-const VISIBLE = 3
-
-export function RecentPresets({ t, useSessions, groups, presets, disabled, selected, choose }: Props) {
+export function RecentPresets(props: Props) {
+  const { t, useSessions, groups, presets, disabled, choose } = props
   const recent = useSessions(recentChoices, sameSuggestions)
   const rows = useMemo(() => availableSuggestions(recent, presets, groups, t), [recent, presets, groups, t])
   const [expanded, setExpanded] = useState(false)
   if (!rows.length) return null
 
+  const draft = props.mode === 'draft'
+  const visible = draft && !expanded ? previewSuggestions(rows, props.selected) : rows
+  const list = <div className="dsmp-recent-list scrollable">
+    {visible.map(({ key, preset, title, detail, count }) => {
+      const checked = draft ? sameChoice(props.selected, preset) : undefined
+      const saving = !draft && props.saving && sameChoice(props.saving, preset)
+      const name = [title, detail, t('recentCount', { count })].join(' · ')
+      const label = draft ? name : `${t('add')} · ${name}`
+      return <button key={key} type="button" className="dsmp-recent-choice" disabled={disabled}
+        aria-pressed={checked} aria-label={label} title={label} onClick={event => {
+          // After saving, this row disappears. Give the modal a stable return target.
+          const button = event.currentTarget
+          if (!draft && button === button.ownerDocument.activeElement) {
+            const header = button.closest('.dsmp-recent')?.querySelector<HTMLElement>('[data-disclosure-row]')
+            if (rows.length > 1 && header) header.focus({ preventScroll: true })
+            else props.focusPresets()
+          }
+          choose(preset)
+        }}>
+        <span className="dsmp-recent-copy"><bdi>{title}</bdi><small>{detail}</small></span>
+        {checked && <IconCheckOutlineRegular size={16} aria-hidden="true" />}
+        {!draft && (saving ? <StateDot state="ongoing" /> : <IconPlusOutlineRegular size={16} aria-hidden="true" />)}
+      </button>
+    })}
+  </div>
+  if (!draft) return <KnobItem className="dsmp-recent">
+    <style>{STYLE}</style>
+    <DisclosureRow icon={<IconChevronDownOutlineRegular />} title={`${t('recent')} (${rows.length})`}
+      open={expanded} expandable expandOnRowClick previewChevron={false} onToggle={() => setExpanded(!expanded)}>
+      {list}
+    </DisclosureRow>
+  </KnobItem>
+
   return <div className="dsmp-recent" role="group" aria-label={t('recent')}>
     <style>{STYLE}</style>
     <div className="dsmp-recent-head">
       <span title={t('recentHint', { limit: RECENT_LIMIT })}>{t('recent')}</span>
-      {rows.length > VISIBLE && <Button type="button" size="sm" aria-expanded={expanded}
+      {rows.length > PREVIEW_LIMIT && <Button type="button" size="sm" aria-expanded={expanded}
         onClick={() => setExpanded(!expanded)}>{t(expanded ? 'less' : 'more')}</Button>}
     </div>
-    <div className="dsmp-recent-list scrollable">
-      {(expanded ? rows : rows.slice(0, VISIBLE)).map(({ key, preset, title, detail, count }) => {
-        const checked = sameChoice(selected, preset)
-        const label = [title, detail, t('recentCount', { count })].join(' · ')
-        return <button key={key} type="button" className="dsmp-recent-choice" disabled={disabled}
-          aria-pressed={checked} aria-label={label} title={label} onClick={() => choose(preset)}>
-          <span className="dsmp-recent-copy"><bdi>{title}</bdi><small>{detail}</small></span>
-          {checked && <IconCheckOutlineRegular size={16} aria-hidden="true" />}
-        </button>
-      })}
-    </div>
+    {list}
   </div>
 }
 
 const STYLE = `
 .dsmp-recent { min-width: 0; container-type: inline-size; }
+.dsmp-recent [data-disclosure-row] { color: var(--dsw-alias-label-secondary); border-radius: var(--dsw-radius-sm); }
 .dsmp-recent-head { display: flex; align-items: center; justify-content: space-between; min-height: 24px;
   font-size: 13px; line-height: 20px; color: var(--dsw-alias-label-primary); }
 .dsmp-recent-head button { font-size: 12px; color: var(--dsw-alias-label-secondary); }
@@ -63,7 +87,7 @@ const STYLE = `
 .dsmp-recent-choice:disabled { cursor: default; opacity: .6; }
 @media (hover: hover) { .dsmp-recent-choice:enabled:hover { background: var(--dsw-alias-interactive-bg-hover); } }
 .dsmp-recent-choice:enabled:active { background: var(--dsw-alias-interactive-bg-active); }
-.dsmp-recent-choice:focus-visible { outline: var(--dsw-focus-ring-width, 2px) solid
+.dsmp-recent-choice:focus-visible, .dsmp-recent [data-disclosure-row]:focus-visible { outline: var(--dsw-focus-ring-width, 2px) solid
   var(--dsw-focus-ring-color, var(--dsw-alias-state-business-primary)); outline-offset: -2px; }
 @container (max-width: 330px) { .dsmp-recent-copy { display: grid; grid-template-columns: minmax(0, 1fr); } }
 @media (pointer: coarse) { .dsmp-recent-choice { min-height: 40px; } }

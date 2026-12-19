@@ -12,7 +12,7 @@ const compiled = await build({
   bundle: true, write: false, platform: 'node', format: 'esm',
 })
 const { sameChoice, describe, compactCaption, offeredEfforts, choosePreset, savePresets, saveSlider, sliderAvailable,
-  recentChoices, availableSuggestions, sameSuggestions, RECENT_LIMIT } =
+  initialDraft, recentChoices, availableSuggestions, previewSuggestions, sameSuggestions, RECENT_LIMIT } =
   await import(`data:text/javascript;base64,${Buffer.from(compiled.outputFiles[0].contents).toString('base64')}`)
 
 const auto = { provider: 'a', model: 'nova' }
@@ -35,6 +35,15 @@ test('default and explicit effort stay distinct, even when effective efforts mat
   assert.deepEqual(compactCaption(groups, { ...high, name: 'Work' }, t), { model: 'Nova', level: 'High' })
   assert.equal(compactCaption(groups, auto, t).level, 'High · followDefault')
   assert.equal(compactCaption(groups, mini, t).level, 'noEffort')
+})
+
+test('a new draft avoids an immediate duplicate when another default or effort is available', () => {
+  const local = groups.slice(0, 1)
+  assert.equal(initialDraft([], []), undefined)
+  assert.deepEqual(initialDraft(local, []), auto)
+  assert.deepEqual(initialDraft(local, [auto]), mini)
+  assert.deepEqual(initialDraft(local, [auto, mini]), high)
+  assert.deepEqual(initialDraft(local, [auto, mini, high, { ...auto, reasoningEffort: 'off' }]), auto)
 })
 
 test('ambiguous models and providers carry ids, with effort first for a narrow menu', () => {
@@ -208,6 +217,16 @@ test('unavailable combinations leave no gaps ahead of usable recommendations', (
   assert.deepEqual(availableSuggestions(recent, [], groups, t).map(row => row.preset), [high])
   assert.deepEqual(availableSuggestions(recent, [], [], t), [])
   assert.deepEqual(availableSuggestions([], [], groups, t), [])
+})
+
+test('a selection beyond the first three stays visible without changing the expanded list', () => {
+  const recent = recentChoices(history([high, auto, other, mini].map(used)))
+  const rows = availableSuggestions(recent, [], groups, t)
+  const preview = selected => previewSuggestions(rows, selected).map(row => row.preset)
+  assert.deepEqual(preview(mini), [high, auto, mini])
+  assert.deepEqual(preview(auto), [high, auto, other])
+  assert.deepEqual(preview({ ...mini, provider: 'b' }), [high, auto, other])
+  assert.deepEqual(rows.map(row => row.preset), [high, auto, other, mini])
 })
 
 test('the session selector reacts to a new combination, order or count, ignoring unrelated changes', () => {

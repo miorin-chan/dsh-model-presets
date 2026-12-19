@@ -45,3 +45,12 @@ export function availableSuggestions(recent: readonly Suggestion[], presets: rea
     return unavailable ? [] : [{ key, preset, title, detail, count }]
   })
 }
+
+export const PREVIEW_LIMIT = 3
+
+/** Keep a choice made in the full list visible after collapsing it. */
+export function previewSuggestions(rows: ReturnType<typeof availableSuggestions>, selected: Preset) {
+  const index = rows.findIndex(row => sameChoice(row.preset, selected))
+  if (index < PREVIEW_LIMIT) return rows.slice(0, PREVIEW_LIMIT)
+  return [...rows.slice(0, PREVIEW_LIMIT - 1), rows[index]]
+}

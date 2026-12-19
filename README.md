@@ -30,10 +30,16 @@ If the current model is unavailable, DSH opens its model picker first.
 
 ## Add recently used combinations
 
-Find **Recently used** on the same settings page.
-Each of up to 50 recent main chats contributes its last used combination from the session list.
-**Add** appends a suggestion to the list. With the slider enabled, choose a position and save first.
-Adding a suggestion leaves the current model unchanged.
+In **New preset**, choose a suggestion under **Recently used** to fill in the form.
+Only available combinations you have not saved appear.
+Review the selection and click **Save**.
+The position you picked stays the same.
+
+You can also expand **Recently used** in plugin settings.
+With the slider on, choosing a row opens the form.
+With the slider off, it appends the preset immediately.
+Neither action switches the current model.
+Suggestions use the last combination from each of up to 50 recent main chats in the session list.
 The plugin never opens chats or reads message text.
 
 ## Installation

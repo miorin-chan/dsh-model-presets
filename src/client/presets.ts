@@ -54,6 +54,23 @@ export function offeredEfforts(groups: Groups, p: Preset) {
   return lookup(groups, p).efforts
 }
 
+/** Prefer an unused default before trying explicit efforts. Keep manual editing available when all are saved. */
+export function initialDraft(groups: Groups, presets: readonly Preset[]): Preset | undefined {
+  const saved = new Set(presets.map(choiceKey))
+  let first: Preset | undefined
+  let alternate: Preset | undefined
+  for (const group of groups) {
+    for (const model of group.models) {
+      const preset = { provider: group.id, model: model.id }
+      first ??= preset
+      if (!saved.has(choiceKey(preset))) return preset
+      alternate ??= offeredEfforts(groups, preset).map(({ id }) => ({ ...preset, reasoningEffort: id }))
+        .find(option => !saved.has(choiceKey(option)))
+    }
+  }
+  return alternate ?? first
+}
+
 function resolve(groups: Groups, p: Preset) {
   const { provider, model, efforts } = lookup(groups, p)
   const effort = efforts.find(item => item.id === p.reasoningEffort)

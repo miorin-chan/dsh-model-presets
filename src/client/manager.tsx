@@ -1,4 +1,4 @@
-import { useId, useLayoutEffect, useRef, useState, type FormEvent } from 'react'
+import { useId, useLayoutEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import type { UseSessions } from '@deepseek-ai/dsh-client-ui-session/client'
 import {
   Button, IconPlusOutlineRegular, Modal, StateDot,
@@ -8,7 +8,7 @@ import { Editor, PositionPicker } from './manager-editor.js'
 import { PresetList, Summary } from './manager-list.js'
 import { RecentPresets } from './recent-presets.js'
 import {
-  describe, sameChoice, type Groups, type Preset, type SaveResult,
+  describe, initialDraft, sameChoice, type Groups, type Preset, type SaveResult,
 } from './presets.js'
 
 interface ManagerProps {
@@ -36,8 +36,7 @@ type FocusTarget = 'add' | 'cancel' | 'editor' | {
 
 /** The list always comes from the Settings form. Only the in-progress edit owns a copy. */
 export function Manager({ t, groups, presets, revision, current, start, writable, slider, save, onClose, useSessions }: ManagerProps) {
-  const firstGroup = groups.find(group => group.models.length)
-  const first: Preset | undefined = firstGroup && { provider: firstGroup.id, model: firstGroup.models[0].id }
+  const first = useMemo(() => initialDraft(groups, presets), [groups, presets])
   const [panel, setPanel] = useState<Panel | undefined>(() => start === 'add'
     ? { kind: 'edit', revision, preset: current ?? first } : undefined)
   const [error, setError] = useState<Exclude<SaveResult, 'ok'>>()

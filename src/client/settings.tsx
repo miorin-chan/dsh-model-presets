@@ -1,10 +1,10 @@
-import { useEffect, useId, useMemo, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import type { PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots/client'
-import { Button, IconCheckOutlineRegular, IconPlusOutlineRegular, StateDot, Switch } from '@deepseek-ai/dsh-client-ui-primitives'
-import { KnobItem, KnobRow, KnobsPanel } from '@miorin/dsh-plugin-knobs-ui'
-import { NS, PACKAGE_NAME, choiceKey, describe, sameChoice, saveSlider, type Groups, type Preset, type SaveResult } from './presets.js'
+import { Button, IconPlusOutlineRegular, Switch } from '@deepseek-ai/dsh-client-ui-primitives'
+import { KnobRow, KnobsPanel } from '@miorin/dsh-plugin-knobs-ui'
+import { NS, PACKAGE_NAME, saveSlider, sliderAvailable, type Groups, type Preset, type SaveResult } from './presets.js'
 import { usePresets, type PresetActions } from './overlay.js'
-import { RECENT_LIMIT, recentChoices } from './recent.js'
+import { RecentPresets } from './recent-presets.js'
 
 type Props = PropsRuntime<'plugins.bundle.config'> & PropsLocale<typeof NS> & PresetActions
   & { loadGroups: () => Promise<Groups> }
@@ -15,13 +15,10 @@ export function PresetSettings(props: Props) {
   return props.view === 'page' ? <SettingsBody {...props} /> : null
 }
 
-/** The activity summary is read on this page only, never when opening the model menu. */
 function SettingsBody({ t, useSessions, open, presetForm, loadGroups }: Props) {
   const { status, writable, slider, presets, revision, save } = usePresets(presetForm)
   const sliderHintId = useId()
-  const list = useSessions(state => state)
-  const recent = useMemo(() => recentChoices(list), [list])
-  const [expanded, setExpanded] = useState(false)
+  const presetHeading = useRef<HTMLSpanElement>(null)
   const [attempt, setAttempt] = useState(0)
   const [catalog, setCatalog] = useState<Groups | 'loading' | 'failed'>('loading')
   const [pending, setPending] = useState<Change>()
@@ -34,17 +31,16 @@ function SettingsBody({ t, useSessions, open, presetForm, loadGroups }: Props) {
   }, [loadGroups, attempt])
 
   const groups = typeof catalog === 'string' ? [] : catalog
+  const hasModels = groups.some(group => group.models.length)
   const busy = pending !== undefined || status === 'loading' || catalog === 'loading'
   const locked = !writable || pending !== undefined
   const checked = pending?.kind === 'slider' ? pending.enabled : slider
   const recentFailure = failure?.kind === 'recent' ? t(failure.reason) : undefined
+  const hint = checked && status === 'ready' && !sliderAvailable(checked, presets) ? t('sliderHint') : undefined
   const message = status === 'loading' || catalog === 'loading' ? t('loading')
-    : catalog === 'failed' ? t('loadFailed') : !writable ? t('readOnly') : recentFailure
-  const heading = presets.length ? `${t('presets')} (${presets.length})` : t('empty')
-  const saved = presets.map(p => {
-    const row = describe(groups, p, t)
-    return [row.title, row.detail].filter(Boolean).join(' · ')
-  })
+    : catalog === 'failed' ? t('loadFailed') : !writable ? t('readOnly') : !hasModels ? t('unavailable') : recentFailure
+  const hasPresets = presets.length > 0
+  const heading = status !== 'ready' ? t('presets') : hasPresets ? `${t('presets')} (${presets.length})` : t('empty')
 
   async function persist(change: Change) {
     if (locked) return
@@ -66,53 +62,27 @@ function SettingsBody({ t, useSessions, open, presetForm, loadGroups }: Props) {
   }
 
   const toggleSlider = () => { void persist({ kind: 'slider', enabled: !checked }) }
-  return <KnobsPanel scope={PACKAGE_NAME} data-model-presets="" styles={STYLES}>
-    <KnobRow title={t('useSlider')} description={t('sliderHint')} descriptionId={sliderHintId}
+  return <KnobsPanel scope={PACKAGE_NAME} data-model-presets="">
+    <KnobRow title={t('useSlider')} description={hint} descriptionId={sliderHintId}
       onTitleClick={locked ? undefined : toggleSlider}
       feedback={failure?.kind === 'slider' ? { text: t(failure.reason), tone: 'alert' } : undefined}
       control={<Switch label={t('useSlider')} checked={checked} disabled={locked}
-        describedBy={sliderHintId} onChange={toggleSlider} />} />
-    <KnobRow title={heading} description={saved.length ? <span className="dsmp-preview">{saved.join(slider ? ' → ' : ' / ')}</span> : undefined}
+        describedBy={hint ? sliderHintId : undefined} onChange={toggleSlider} />} />
+    <KnobRow title={<span tabIndex={-1} ref={presetHeading}>{heading}</span>}
       feedback={message ? { text: message, tone: recentFailure || catalog === 'failed' ? 'alert' : 'status' } : undefined}
-      control={<>
-        {catalog === 'failed' && <Button size="sm" variant="outline" onClick={() => setAttempt(n => n + 1)}>{t('retry')}</Button>}
-        {presets.length > 0 && <Button size="sm" variant="outline" disabled={busy}
-          onClick={() => { setFailure(undefined); open({ start: 'list', groups }) }}>{t('manage')}</Button>}
-        <Button size="sm" variant="outline" disabled={!writable || busy || !groups.length}
-          icon={<IconPlusOutlineRegular />} onClick={() => { setFailure(undefined); open({ start: 'add', groups }) }}>{t('addPreset')}</Button>
-      </>} />
-    <KnobItem>
-      <div className="dsmp-recent-title">{t('recent')}</div>
-      <div className="dsmp-note">{t('recentHint', { limit: RECENT_LIMIT })}</div>
-      {recent.length === 0 && <div className="dsmp-note">{t(list.phase === 'pending' ? 'loading' : 'noRecent')}</div>}
-      {(expanded ? recent : recent.slice(0, 5)).map(({ preset, count }) => {
-        const key = choiceKey(preset)
-        const { title, detail, unavailable } = describe(groups, preset, t)
-        const alreadySaved = presets.some(p => sameChoice(p, preset))
-        const saving = pending?.kind === 'recent' && sameChoice(pending.preset, preset)
-        const action = alreadySaved ? t('saved') : t('add')
-        return <div className="dsmp-suggestion" key={key}>
-          <div>
-            <div className="dsmp-model">{title}</div>
-            <div className="dsmp-note">{[detail, t('recentCount', { count }), typeof catalog !== 'string' && unavailable].filter(Boolean).join(' · ')}</div>
-          </div>
-          <Button size="sm" variant={alreadySaved ? 'ghost' : 'outline'}
-            aria-label={`${action} ${title} · ${detail}`} disabled={!writable || busy || alreadySaved || !!unavailable}
-            icon={saving ? <StateDot state="ongoing" /> : alreadySaved ? <IconCheckOutlineRegular /> : undefined}
-            onClick={() => { void persist({ kind: 'recent', preset }) }}>{action}</Button>
-        </div>
-      })}
-      {recent.length > 5 && <Button size="sm" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
-        {t(expanded ? 'less' : 'more')}
-      </Button>}
-    </KnobItem>
+      control={catalog === 'failed'
+        ? <Button size="sm" variant="outline" onClick={() => setAttempt(n => n + 1)}>{t('retry')}</Button>
+        : <>
+          {hasPresets && <Button size="sm" variant="outline" disabled={busy}
+            onClick={() => { setFailure(undefined); open({ start: 'list', groups }) }}>{t('manage')}</Button>}
+          {writable && <Button size="sm" variant="outline" disabled={busy || !hasModels}
+            title={t('addPreset')} aria-label={t('addPreset')} onClick={() => { setFailure(undefined); open({ start: 'add', groups }) }}>
+            <IconPlusOutlineRegular size={16} aria-hidden="true" />{!hasPresets && t('addPreset')}
+          </Button>}
+        </>} />
+    {writable && hasModels && <RecentPresets mode="settings" {...{ t, groups, presets, useSessions }}
+      focusPresets={() => presetHeading.current?.focus({ preventScroll: true })}
+      disabled={busy} saving={pending?.kind === 'recent' ? pending.preset : undefined}
+      choose={preset => { void persist({ kind: 'recent', preset }) }} />}
   </KnobsPanel>
 }
-
-const STYLES = `
-.dsmp-recent-title { font-size: 13.5px; line-height: 20px; font-weight: 500; color: var(--dsw-alias-label-primary); }
-.dsmp-note { font-size: 12px; line-height: 18px; color: var(--dsw-alias-label-tertiary); overflow-wrap: anywhere; }
-.dsmp-preview { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-.dsmp-suggestion { display: grid; align-items: center; grid-template-columns: minmax(0,1fr) auto; gap: 8px; padding: 8px 0; }
-.dsmp-model { font-size: 13px; line-height: 19px; overflow-wrap: anywhere; color: var(--dsw-alias-label-primary); }
-`
