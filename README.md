@@ -4,7 +4,8 @@
 
 Open the model menu in the composer and choose **Save selection as preset**.
 Each preset switches the provider, model and reasoning effort together.
-Open **Manage presets** at the top right.
+Open **Manage presets** from the model menu.
+If you see the slider first, click the top left button.
 Click a preset to edit it or use the trash icon to delete it.
 Drag the handle to reorder, or focus it and press ↑ or ↓.
 Esc cancels a drag.
@@ -23,6 +24,9 @@ If the current model is unavailable, DSH opens its model picker first.
   You can also preview with the arrow keys, confirm with Enter or Space, and cancel with Esc.
 - Click the effort at the top or the top left button to return to the native menu.
   Choose **Preset slider** there to go back.
+- In a root session, click the agents icon at the top right to toggle **Agent teamwork**.
+  The icon lights up when teamwork is on. The native menu keeps the same setting.
+  After the first model request, turning teamwork off requires confirmation.
 - Click the model name on the second line to see all presets.
 - Selecting a model or effort manually closes the native menu.
   The next time you open it, the slider shows the matching preset.

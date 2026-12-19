@@ -1,6 +1,7 @@
 /** All UI is additive. The native selector still owns navigation and selection. */
 import type { Context } from '@deepseek-ai/cordis'
 import type {} from '@deepseek-ai/dsh-api-remotes/client'
+import type {} from '@deepseek-ai/dsh-agent-team/remote'
 import type {} from '@deepseek-ai/dsh-client-locale/client'
 import type {} from '@deepseek-ai/dsh-client-ui-layout/client'
 import type {} from '@deepseek-ai/dsh-client-ui-plugin-manager/client'
@@ -10,6 +11,7 @@ import { LABELS, type LabelKey } from './labels.js'
 import { NS, PACKAGE_NAME, type PresetConfig } from './presets.js'
 import { PresetMenu } from './menu.js'
 import { CompactPane } from './compact.js'
+import { teamControls } from './team-controls.js'
 import { createDialog, PresetOverlay } from './overlay.js'
 import { PresetSettings } from './settings.js'
 
@@ -19,7 +21,7 @@ declare module '@deepseek-ai/dsh-client-ui-slots/client' {
   }
 }
 
-export const inject = ['slots', 'locale', 'configForms', 'modelDirectories', 'sessions', 'remote', 'remote.models']
+export const inject = ['slots', 'locale', 'configForms', 'modelDirectories', 'sessions', 'remote', 'remote.models', 'remote.agentTeams']
 
 export function apply(ctx: Context): void {
   ctx.effect(() => ctx.locale.register(NS, LABELS), `${NS}: labels`)
@@ -35,7 +37,10 @@ export function apply(ctx: Context): void {
     }, PresetOverlay)
     yield ctx.slots.inject('conversation.input.model.pane', () => ctx.slots.register({
       name: 'conversation.input.model.pane', key: NS, locale: NS,
-      inject: sessionId => ({ presetForm, open: dialog.open, directory: ctx.modelDirectories.directoryFor(sessionId) }),
+      inject: sessionId => ({
+        presetForm, open: dialog.open, directory: ctx.modelDirectories.directoryFor(sessionId),
+        team: teamControls(ctx.locale.bind('agent-team'), enabled => ctx.remote.agentTeams.setEnabled(sessionId, enabled)),
+      }),
     }, CompactPane))
     yield ctx.slots.inject('conversation.input.model.options', () => ctx.slots.register({
       name: 'conversation.input.model.options', id: NS, order: 100, locale: NS,

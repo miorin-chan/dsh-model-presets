@@ -26,7 +26,10 @@ function client() {
   const requests = []
   const ctx = {
     effect(install) { const dispose = install(); disposers.add(dispose); return dispose },
-    locale: { register(key, labels) { locales.set(key, labels); return () => locales.delete(key) } },
+    locale: {
+      register(key, labels) { locales.set(key, labels); return () => locales.delete(key) },
+      bind(namespace) { assert.equal(namespace, 'agent-team'); return key => key },
+    },
     slots: {
       inject(name, install) {
         const result = install()
@@ -44,7 +47,10 @@ function client() {
     },
     configForms: { get(key) { assert.equal(key, id); return presetForm } },
     modelDirectories: { directoryFor(session) { assert.equal(session, 'test'); return directory } },
-    remote: { models: { async catalog() { requests.push('catalog'); return { ok: true, value: { groups: [] } } } } },
+    remote: {
+      models: { async catalog() { requests.push('catalog'); return { ok: true, value: { groups: [] } } } },
+      agentTeams: { async setEnabled(session, enabled) { requests.push({ session, enabled }); return { ok: true } } },
+    },
   }
   plugin.apply(ctx)
   return { slots, locales, requests, directory, presetForm, dispose() { for (const dispose of disposers) dispose() } }
@@ -78,6 +84,22 @@ test('only registers additive slots, opens the same editor, and tears everything
   assert.equal(updates, 2)
   unsubscribe()
   assert.equal(env.slots.size + env.locales.size, 0)
+})
+
+test('the team shortcut targets only the originating session and cancelling never writes', async () => {
+  const env = client()
+  assert.ok(plugin.inject.includes('remote.agentTeams'))
+  const { team, open } = env.slots.get('conversation.input.model.pane').inject('test')
+  const { dialog } = env.slots.get('shell.overlay').inject()
+  assert.equal(await team.save(true), null)
+  open({ start: 'disableTeam', team })
+  dialog.close()
+  assert.deepEqual(env.requests, [{ session: 'test', enabled: true }])
+  open({ start: 'disableTeam', team })
+  assert.equal(await dialog.getSnapshot().team.save(false), null)
+  assert.deepEqual(env.requests, [{ session: 'test', enabled: true }, { session: 'test', enabled: false }])
+  env.dispose()
+  assert.equal(dialog.getSnapshot(), null)
 })
 
 test('all eight localized dictionaries, placeholders and plugin detail documents agree', async () => {

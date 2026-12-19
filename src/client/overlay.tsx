@@ -2,13 +2,16 @@ import { useCallback, useSyncExternalStore } from 'react'
 import type { UseSessions } from '@deepseek-ai/dsh-client-ui-session/client'
 import type { PropsLocale } from '@deepseek-ai/dsh-client-ui-slots/client'
 import { Manager } from './manager.js'
-import { NS, savePresets, sliderAvailable, type Groups, type Preset, type PresetForm } from './presets.js'
+import { ConfirmTeamOff, type TeamControls } from './team.js'
+import { NS, savePresets, type Groups, type Preset, type PresetForm } from './presets.js'
 
-export interface DialogRequest {
+interface EditorRequest {
   start: 'list' | 'add'
   groups: Groups
   current?: Preset
 }
+
+type DialogRequest = EditorRequest | { start: 'disableTeam'; team: TeamControls }
 
 export function createDialog() {
   let request: DialogRequest | null = null
@@ -51,13 +54,20 @@ interface OverlayProps extends PropsLocale<typeof NS> {
   presetForm: PresetForm
 }
 
-export function PresetOverlay({ dialog, presetForm, t, useSessions }: OverlayProps) {
+export function PresetOverlay(props: OverlayProps) {
+  const { dialog } = props
   const request = useSyncExternalStore(dialog.subscribe, dialog.getSnapshot)
-  const { ready, presets, revision, writable, slider, save } = usePresets(presetForm)
   return <>
-    {ready && sliderAvailable(slider, presets) && <style>{MENU_POSITION}</style>}
-    {request && <Manager {...request} {...{ presets, revision, writable, slider, save, t, useSessions }} onClose={dialog.close} />}
+    <style>{MENU_POSITION}</style>
+    {request?.start === 'disableTeam'
+      ? <ConfirmTeamOff team={request.team} close={dialog.close} />
+      : request && <Editor {...props} request={request} />}
   </>
+}
+
+function Editor({ request, presetForm, dialog, t, useSessions }: OverlayProps & { request: EditorRequest }) {
+  const { presets, revision, writable, slider, save } = usePresets(presetForm)
+  return <Manager {...request} {...{ presets, revision, writable, slider, save, t, useSessions }} onClose={dialog.close} />
 }
 
 // The host unmounts both preset slots when drilling into model, effort or team settings.
@@ -66,7 +76,7 @@ const MENU_POSITION = `
 @supports (justify-self: anchor-center) {
   [data-model-menu][role] { left: 12px; right: 12px; justify-self: anchor-center; }
 }
-[data-model-menu]:has(.dsmp-compact, .dsmp-menu) {
+[data-model-menu]:has(.dsmp-compact, .dsmp-links) {
   width: min(272px, calc(100vw - 24px));
 }
 `

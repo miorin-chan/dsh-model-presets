@@ -1,13 +1,14 @@
 import { useLayoutEffect, useRef, useState, useSyncExternalStore, type KeyboardEvent as ReactKeyboardEvent } from 'react'
 import type { PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots/client'
 import type { ModelDirectory, ModelDirectoryState } from '@deepseek-ai/dsh-client-ui-model-selection/client'
-import { IconCheckOutlineRegular, IconChevronRightOutlineRegular, IconPlusOutlineRegular, IconSettingsOutlineRegular } from '@deepseek-ai/dsh-client-ui-primitives'
+import { IconCheckOutlineRegular, IconChevronRightOutlineRegular, IconPlusOutlineRegular } from '@deepseek-ai/dsh-client-ui-primitives'
 import { NS, choiceKey, choosePreset, compactCaption, describe, sameChoice, sliderAvailable } from './presets.js'
 import { type PresetActions, usePresets } from './overlay.js'
 import { PresetSlider } from './slider.js'
+import { TeamButton, type TeamControls } from './team.js'
 
 type Props = PropsRuntime<'conversation.input.model.pane'> & PropsLocale<typeof NS> & PresetActions
-  & { directory: ModelDirectory }
+  & { directory: ModelDirectory; team: TeamControls }
 
 export function CompactPane(props: Props) {
   const form = usePresets(props.presetForm)
@@ -47,10 +48,10 @@ function Panel(props: Props & { form: ReturnType<typeof usePresets>; state: Mode
     ;(target ?? element.querySelector('button:enabled'))?.focus({ preventScroll: !list })
   }, [list])
 
-  function manage(start: 'list' | 'add') {
-    if (locked) return
+  function saveCurrent() {
+    if (!canSave) return
     dismiss()
-    open({ start, groups, current: current ?? undefined })
+    open({ start: 'add', groups, current })
   }
   function manual() {
     // DSH's detail pane has no back callback. Send its documented Escape from our own control.
@@ -74,7 +75,9 @@ function Panel(props: Props & { form: ReturnType<typeof usePresets>; state: Mode
     }
     const arrows = ['ArrowDown', 'ArrowUp']
     if (event.key !== 'Tab' && !arrows.includes(event.key)) return
-    const controls = [...event.currentTarget.querySelectorAll<HTMLElement>('button:enabled, [role="slider"][tabindex="0"]')]
+    const controls = [...event.currentTarget.querySelectorAll<HTMLElement>(
+      'button:enabled:not([aria-disabled=true]), button:focus, [role="slider"][tabindex="0"]',
+    )]
     const active = controls.indexOf(event.target as HTMLElement)
     const step = event.shiftKey || event.key === 'ArrowUp' ? -1 : 1
     if (event.key === 'Tab' && !controls[active + step]) return
@@ -97,7 +100,8 @@ function Panel(props: Props & { form: ReturnType<typeof usePresets>; state: Mode
       </div>
     </> : <div className="dsmp-card">
       <div className="dsmp-head">
-        <button type="button" className="dsmp-icon" title={t('manual')} aria-label={t('manual')} onClick={manual}>
+        <button type="button" className="dsmp-icon" title={`${t('manual')} · ${t('manage')}`}
+          aria-label={`${t('manual')} · ${t('manage')}`} onClick={manual}>
           <svg className="dsmp-manual" viewBox="0 0 20 20" aria-hidden="true"><path d="M2 6h4m4 0h8M2 14h8m4 0h4"/><circle cx="8" cy="6" r="2"/><circle cx="12" cy="14" r="2"/></svg>
         </button>
         <div className="dsmp-center">
@@ -110,11 +114,9 @@ function Panel(props: Props & { form: ReturnType<typeof usePresets>; state: Mode
             <bdi>{caption.model}</bdi><IconChevronRightOutlineRegular size={12} aria-hidden="true" />
           </button>
         </div>
-        <button type="button" className="dsmp-icon" title={t('manage')} aria-label={t('manage')} disabled={locked} onClick={() => manage('list')}>
-          <IconSettingsOutlineRegular size={16} aria-hidden="true" />
-        </button>
+        <TeamButton {...props} locked={locked} />
       </div>
-      {canSave && preview === null && <button className="dsmp-add" type="button" onClick={() => manage('add')}
+      {canSave && preview === null && <button className="dsmp-add" type="button" onClick={saveCurrent}
         title={t('saveCurrent')} aria-label={t('saveCurrent')}><IconPlusOutlineRegular size={14} aria-hidden="true" /></button>}
       <PresetSlider selectionKey={identity} items={rows} disabled={locked} selected={index} label={t('slider')}
         unmatched={t('unmatched')} onPreview={setPreview} onCommit={commit} />
@@ -135,6 +137,12 @@ const STYLE = `
 .dsmp-card { box-sizing: border-box; position: relative; height: 96px; padding: 4px 8px; }
 .dsmp-head { display: grid; grid-template-columns: 28px minmax(0, 1fr) 28px; align-items: start; height: 48px; }
 .dsmp-head .dsmp-icon, .dsmp-compact .dsmp-add { width: 28px; height: 26px; color: var(--dsw-alias-label-secondary); }
+.dsmp-head .dsmp-icon[aria-pressed=true]:enabled {
+  color: color-mix(in srgb, var(--dsmp-accent) 72%, var(--dsw-alias-label-primary));
+  background: color-mix(in srgb, var(--dsmp-accent) 14%, transparent); }
+.dsmp-head .dsmp-icon[aria-pressed=true]:disabled { background: color-mix(in srgb, var(--dsmp-accent) 8%, transparent); }
+.dsmp-head .dsmp-icon[aria-busy=true] { cursor: progress; }
+.dsmp-head .dsmp-icon[aria-pressed=true]:enabled:hover { background: color-mix(in srgb, var(--dsmp-accent) 22%, transparent); }
 .dsmp-head svg, .dsmp-option svg { flex: none; }
 .dsmp-manual { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; }
 .dsmp-card .dsmp-add { position: absolute; inset-inline-end: 8px; top: 30px; height: 22px; }

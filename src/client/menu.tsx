@@ -1,6 +1,6 @@
 import type { ModelDirectory, ModelDirectoryState } from '@deepseek-ai/dsh-client-ui-model-selection/client'
 import type { PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots/client'
-import { IconCheckOutlineRegular, IconPlusOutlineRegular, IconSettingsOutlineRegular } from '@deepseek-ai/dsh-client-ui-primitives'
+import { IconCheckOutlineRegular, IconChevronRightOutlineRegular, IconPlusOutlineRegular, IconSettingsOutlineRegular } from '@deepseek-ai/dsh-client-ui-primitives'
 import { useLayoutEffect, useRef, useSyncExternalStore } from 'react'
 import { NS, choiceKey, choosePreset, describe, sameChoice, sliderAvailable } from './presets.js'
 import { usePresets, type PresetActions } from './overlay.js'
@@ -20,12 +20,9 @@ function SliderEntry({ openPane, t }: Props) {
     visited.add(menu)
     enter()
   }, [])
-  return <div className="dsmp-menu">
-    <style>{MENU_STYLE}</style>
-    <button type="button" role="menuitem" ref={entry} data-model-menu-pane={NS} onClick={enter}>
-      {t('slider')}<span aria-hidden="true" style={{ marginInlineStart: 'auto' }}>›</span>
-    </button>
-  </div>
+  return <button type="button" role="menuitem" ref={entry} data-model-menu-pane={NS} onClick={enter}>
+    <span>{t('slider')}</span><IconChevronRightOutlineRegular size={12} aria-hidden="true" />
+  </button>
 }
 
 export function PresetMenu(props: Props) {
@@ -35,7 +32,6 @@ export function PresetMenu(props: Props) {
     directory.store.subscribe, directory.store.getSnapshot,
   )
   if (!ready || (!writable && presets.length === 0)) return null
-  if (sliderAvailable(slider, presets)) return <SliderEntry {...props} />
   const locked = props.locked || pending !== null || routable === null
   const canSave = writable && current && !presets.some(p => sameChoice(p, current))
     && !describe(groups, current, t).unavailable
@@ -44,6 +40,15 @@ export function PresetMenu(props: Props) {
     props.dismiss()
     open({ start, groups, current: current ?? undefined })
   }
+  if (sliderAvailable(slider, presets)) return (
+    <div className="dsmp-menu dsmp-links" role="group" aria-label={t('presets')}>
+      <style>{MENU_STYLE}</style>
+      <SliderEntry {...props} />
+      <button type="button" role="menuitem" disabled={locked} onClick={() => show('list')}>
+        <span>{t('manage')}</span><IconSettingsOutlineRegular size={16} aria-hidden="true" />
+      </button>
+    </div>
+  )
   return (
     <div className="dsmp-menu" role="group" aria-label={t('presets')}>
       <style>{MENU_STYLE}</style>
@@ -92,7 +97,10 @@ const MENU_STYLE = `
 .dsmp-menu button:active:not(:disabled) { background: var(--dsw-alias-interactive-bg-active); }
 .dsmp-menu button:disabled, .dsmp-menu button:disabled .dsmp-caption { color: var(--dsw-alias-label-dimmed); cursor: default; }
 .dsmp-copy { display: flex; flex: 1; flex-direction: column; min-width: 0; }
-.dsmp-copy > span, .dsmp-actions span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dsmp-copy > span, .dsmp-actions span, .dsmp-links span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dsmp-links { overflow-y: auto; overscroll-behavior: contain; }
+.dsmp-links span { flex: 1; }
+.dsmp-links svg { flex: none; color: var(--dsw-alias-label-secondary); }
 .dsmp-caption { color: var(--dsw-alias-label-tertiary); font-size: 12px; line-height: 16px; }
 .dsmp-actions { display: flex; flex: none; align-items: center; }
 .dsmp-actions button { width: auto; min-width: 0; }
