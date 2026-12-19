@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.1.0 · Local linked installation
+## 0.1.0 — 2026-12-19
 
 - Save, edit, reorder and select model presets in the native composer menu.
 - Enable the stepped slider by default and preserve explicit opt-outs.

@@ -1,7 +1,6 @@
 {
   "name": "@miorin/dsh-model-presets",
   "version": "0.1.0",
-  "private": true,
   "license": "MIT",
   "description": "Save the current model and reasoning effort in the model menu, then switch presets in one click.",
   "type": "module",
@@ -95,5 +94,17 @@
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "typescript": "5.7.3"
+  },
+  "publishConfig": {
+    "access": "public",
+    "registry": "https://registry.npmjs.org/"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/miorin-chan/dsh-model-presets.git"
+  },
+  "homepage": "https://github.com/miorin-chan/dsh-model-presets#readme",
+  "bugs": {
+    "url": "https://github.com/miorin-chan/dsh-model-presets/issues"
   }
 }
