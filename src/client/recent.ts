@@ -1,5 +1,6 @@
 import type {} from '@deepseek-ai/dsh-agent/types'
 import type { SessionListState } from '@deepseek-ai/dsh-api-session-controller/client'
+import { isListedSession } from '@miorin/dsh-session-list/catalog'
 import type { Translate } from './labels.js'
 import { choiceKey, describe, sameChoice, selection, type Groups, type Preset } from './presets.js'
 
@@ -18,7 +19,7 @@ export function recentChoices(list: SessionListState): Suggestion[] {
   let seen = 0
   for (const id of list.ids) {
     const row = list.byId[id]
-    if (!row || row.blank || row.origin === 'subagent' || row.origin === 'side') continue
+    if (!isListedSession(row)) continue
     if (seen++ >= RECENT_LIMIT) break
     const last = row.projectionValues?.modelSelection?.lastUsed
     if (!last?.provider || !last.model) continue

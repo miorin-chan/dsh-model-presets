@@ -2,6 +2,7 @@ import { useState } from 'react'
 import type {} from '@deepseek-ai/dsh-agent-team/client'
 import type { PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots/client'
 import { Button, IconAgentsOutlineRegular, Modal, StateDot } from '@deepseek-ai/dsh-client-ui-primitives'
+import { hasSessionRow } from '@miorin/dsh-session-list/catalog'
 import type { PresetActions } from './overlay.js'
 import { teamAction, type TeamControls } from './team-controls.js'
 
@@ -11,8 +12,11 @@ type Props = PropsRuntime<'conversation.input.model.pane'> & PresetActions & { t
 
 export function TeamButton(props: Props) {
   const child = props.useSession(session => session.subagent !== null)
-  const listedChild = props.useSessions(list => list.byId[props.sessionId]?.origin === 'subagent')
-  if (child || listedChild) return null
+  const allowedByCatalog = props.useSessions(list => {
+    const row = list.byId[props.sessionId]
+    return row == null || hasSessionRow(row)
+  })
+  if (child || !allowedByCatalog) return null
   return <RootTeamButton {...props} />
 }
 

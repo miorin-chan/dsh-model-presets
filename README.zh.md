@@ -38,8 +38,12 @@
 
 适用于 DeepSeek Harness `>=0.3.0-rc.4 <0.3.1-0` 的 Web 界面和桌面端。
 「会话模块化改良计划」已包含此成员时，直接打开对应开关即可。
-独立安装时在源码目录运行 `pnpm install`，再从 **插件 → 添加插件** 选择本目录。
-同一配置只安装一份。
+独立安装时，从 **插件 → 添加插件** 选择已构建的插件目录。
+会话筛选逻辑已随插件打包。同一配置只安装一份。
+
+从源码构建时，将 `@miorin/dsh-session-list` 源码放在 `../../packages/dsh-session-list`。
+在插件目录依次运行 `pnpm --dir ../../packages/dsh-session-list install --frozen-lockfile`
+和 `pnpm install --frozen-lockfile`。
 
 选用预设和原生选择器一样，会影响新会话的默认选择。
 提供方、模型或思考等级不可用时，滑块用空心刻度保留原位置，可在管理页修改或删除。

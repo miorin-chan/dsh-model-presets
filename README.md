@@ -51,9 +51,13 @@ The plugin never opens chats or reads message text.
 
 Requires the DSH Web interface, including Desktop, on `>=0.3.0-rc.4 <0.3.1-0`.
 Use the switch inside **Session Modular Improvement Plan** if it already includes this member.
-For a standalone installation, run `pnpm install` in this checkout,
-then select its directory under **Plugins → Add plugin**.
+For a standalone installation, select the built plugin directory under **Plugins → Add plugin**.
+The build includes the session filters.
 Install only one copy per profile.
+
+To build from source, check out `@miorin/dsh-session-list` at `../../packages/dsh-session-list`.
+From the plugin directory, run `pnpm --dir ../../packages/dsh-session-list install --frozen-lockfile`
+and then `pnpm install --frozen-lockfile`.
 
 Selecting a preset has the same effect on future sessions as using the built-in model selector.
 If a provider, model or effort disappears, a hollow dot marks its position on the slider.

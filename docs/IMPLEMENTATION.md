@@ -45,7 +45,9 @@ Host 在 `dsh-model-presets` 行声明有序数组 `presets` 和布尔值 `usePr
 原生手调提交后关闭菜单，下次打开重新读取当前选择。
 `shell.overlay` 持有管理弹窗和关闭团队协作的确认弹窗，菜单收起后仍可操作。
 
-右上角按钮只在主会话显示，沿用宿主 `agent-team` 文案和 `agentTeam` 投影，调用 `remote.agentTeams.setEnabled`。
+右上角按钮只在主会话显示。`TeamButton` 始终用当前会话的 `subagent` 状态排除子智能体。
+目录已有该会话时，另用 `hasSessionRow` 排除侧边会话和子智能体，保留空白主会话。
+按钮沿用宿主 `agent-team` 文案和 `agentTeam` 投影，调用 `remote.agentTeams.setEnabled`。
 `modelSelection` 尚未就绪、菜单锁定或正在保存时不接受切换。
 已有 `lastUsed` 时，关闭操作先收起菜单，再请求确认。
 保存回调绑定打开菜单时的会话，取消不写入，失败时可重试。
@@ -71,7 +73,7 @@ Host 在 `dsh-model-presets` 行声明有序数组 `presets` 和布尔值 `usePr
 ## 建议从哪里来
 
 `plugins.bundle.config` 的详情视图和 `shell.overlay` 中的新建表单通过 `useSessions` 读取已有的列表，
-按宿主提供的顺序检查最近 50 个非空主对话，跳过旁支和子智能体。
+按宿主顺序用 `isListedSession` 筛出最近 50 个非空主对话，跳过侧边会话和子智能体。
 每个对话只取 `projectionValues.modelSelection.lastUsed`。
 没有摘要的对话占用窗口中的位置但不计数。
 尚未发起请求的 `next`、消息正文、会话标题与模型回复都不参与。
@@ -84,3 +86,7 @@ Host 在 `dsh-model-presets` 行声明有序数组 `presets` 和布尔值 `usePr
 详情页通过宿主查询模型目录，弹窗沿用入口传入的目录。
 统计本身没有逐会话请求，也不发起模型推理。
 统计结果不另存，模型菜单不订阅历史。
+
+`isListedSession` 和 `hasSessionRow` 来自 `@miorin/dsh-session-list/catalog`。
+构建时只将这两个函数打入客户端，随包保留[共享库许可](../LICENSE.dsh-session-list)。
+运行时无需安装共享库或启用侧栏插件。

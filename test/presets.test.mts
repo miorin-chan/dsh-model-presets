@@ -199,6 +199,15 @@ test('recent summaries count last requests only, use host order for ties and omi
   assert.deepEqual(recentChoices(history([])), [])
 })
 
+test('excluded rows neither read summaries nor displace a rewind at the end of the window', () => {
+  const excluded = [{ blank: true }, { origin: 'side' }, { origin: 'subagent' }].map(row => ({
+    ...row, get projectionValues() { throw new Error('excluded summary') },
+  }))
+  const rows = [undefined, ...excluded, ...Array.from({ length: 49 }, () => used(high)),
+    { origin: 'rewind', ...used(auto) }, used(other)]
+  assert.deepEqual(recentChoices(history(rows)), [{ preset: high, count: 49 }, { preset: auto, count: 1 }])
+})
+
 test('recommendations skip saved combinations, preserving different providers and efforts in usage order', () => {
   const recent = recentChoices(history([auto, high, high, mini, other, other, other].map(used)))
   const saved = [{ ...other, name: 'legacy' }, mini]
