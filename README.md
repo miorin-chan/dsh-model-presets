@@ -68,7 +68,7 @@ Existing combinations keep their order.
 ## Screenshots
 
 <picture> <source media="(prefers-color-scheme: dark)" srcset="docs/assets/screenshots/main-en-dark.png">
-<img width="234" alt="Model menu showing a three-step preset slider set to Medium"
+<img width="218" alt="Model menu showing a three-step preset slider set to Medium"
 src="docs/assets/screenshots/main-en-light.png"> </picture>
 
 [Project documentation](docs/README.md)
