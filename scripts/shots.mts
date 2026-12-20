@@ -69,7 +69,7 @@ const pilot: Pilot = {
         }
       })()`, 20_000)
       const menu = `document.querySelector('[data-model-menu]')`
-      return { finder: menu, padding: 10, isolate: true, witness }
+      return { finder: menu, padding: 0, isolate: true, witness }
     },
   }],
 }
