@@ -5,6 +5,8 @@
     {
       "id": "enabled",
       "control": "switch",
+      "group": "@miorin/dsh-atlas-profile#assistant",
+      "keywords": {"en":["slider"],"zh":["推理等级","滑块"]},
       "title": {
         "de": "Modellvorgaben",
         "en": "Model presets",
