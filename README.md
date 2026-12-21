@@ -50,7 +50,6 @@ The plugin never opens chats or reads message text.
 
 ## Installation
 
-Requires the DSH Web interface, including Desktop, on `>=0.3.0-rc.4 <0.3.1-0`.
 Use the switch inside **Session Modular Improvement Plan** if it already includes this member.
 For a standalone installation, select the built plugin directory under **Plugins → Add plugin**.
 The build includes the session filters.
