@@ -92,5 +92,5 @@ Host 在 `dsh-model-presets` 行声明有序数组 `presets` 和布尔值 `usePr
 统计结果不另存，模型菜单不订阅历史。
 
 `isListedSession` 和 `hasSessionRow` 来自 `@miorin/dsh-session-list/catalog`。
-构建时只将这两个函数打入客户端，随包保留[共享库许可](../LICENSE.dsh-session-list)。
+构建时只将这两个函数打入客户端，宿主内联依赖的第三方声明见 [THIRD-PARTY-NOTICES.md](../THIRD-PARTY-NOTICES.md)。
 运行时无需安装共享库或启用侧栏插件。
