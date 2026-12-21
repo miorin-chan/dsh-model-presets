@@ -22,6 +22,7 @@
     "index.js",
     "client.js",
     "cordis.patch.yml",
+    "atlas/settings.json",
     "LICENSE.dsh-session-list",
     "locale/*.json",
     "icon.svg",
