@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.1 — 2026-12-22
+
+- Reset to the session last-used model from the model menu, prevent slider flicker during preview,
+  and expose the native switch to Atlas.
+- Shorten the plugin detail page, unify third-party notices, and align localized copy across eight locales.
+
 ## 0.1.0 — 2026-12-19
 
 - Save, edit, reorder and select model presets in the native composer menu.
