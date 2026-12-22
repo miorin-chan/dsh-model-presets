@@ -12,8 +12,7 @@ Esc cancels a drag.
 
 ## Use the slider
 
-Expand **Plugins → Session Modular Improvement Plan → Model presets**,
-or open **Model presets** for a standalone installation.
+Open **Plugins → Model presets** to find the settings.
 **Use preset slider** is on by default.
 With at least two presets and no duplicates, the model menu opens directly to the slider.
 The first preset is on the left. Turn the switch off to keep the list.
@@ -50,8 +49,7 @@ The plugin never opens chats or reads message text.
 
 ## Installation
 
-Use the switch inside **Session Modular Improvement Plan** if it already includes this member.
-For a standalone installation, select the built plugin directory under **Plugins → Add plugin**.
+Select the built plugin directory under **Plugins → Add plugin**.
 The build includes the session filters.
 Install only one copy per profile.
 
