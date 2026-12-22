@@ -8,9 +8,9 @@
       "group": "@miorin/dsh-atlas-profile#assistant",
       "keywords": {"en":["slider"],"zh":["推理等级","滑块"]},
       "title": {
-        "de": "Modellvorgaben",
+        "de": "Modellvoreinstellungen",
         "en": "Model presets",
-        "es": "Preajustes de modelo",
+        "es": "Ajustes preestablecidos de modelo",
         "fr": "Préréglages de modèle",
         "ja": "モデルのプリセット",
         "pt": "Predefinições de modelo",

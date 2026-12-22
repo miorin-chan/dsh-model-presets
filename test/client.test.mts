@@ -116,8 +116,9 @@ test('all eight localized dictionaries, placeholders and plugin detail documents
     }
     const { meta } = JSON.parse(await readFile(new URL(`../locale/${language}.json`, import.meta.url), 'utf8'))
     assert.ok(meta.title && meta.description)
-    assert.equal(meta.detail, `docs/DETAIL.${language}.md`)
-    assert.ok((await readFile(new URL(`../${meta.detail}`, import.meta.url), 'utf8')).trim())
+    const detail = language === 'en' ? 'docs/DETAIL.md' : language === 'zh' ? 'docs/DETAIL.zh.md' : undefined
+    assert.equal(meta.detail, detail, language)
+    if (detail !== undefined) assert.ok((await readFile(new URL(`../${detail}`, import.meta.url), 'utf8')).trim())
   }
   env.dispose()
 })

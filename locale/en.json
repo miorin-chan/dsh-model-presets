@@ -2,6 +2,6 @@
   "meta": {
     "title": "Model presets",
     "description": "Save a model and its reasoning effort together, then switch presets in the model menu.",
-    "detail": "docs/DETAIL.en.md"
+    "detail": "docs/DETAIL.md"
   }
 }

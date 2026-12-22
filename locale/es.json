@@ -1,7 +1,6 @@
 {
   "meta": {
-    "title": "Preajustes de modelo",
-    "description": "Guarda combinaciones de modelo y esfuerzo de razonamiento y elígelas desde el menú de modelos.",
-    "detail": "docs/DETAIL.es.md"
+    "title": "Ajustes preestablecidos de modelo",
+    "description": "Guarde un modelo con su nivel de razonamiento y cambie de ajuste en el menú de modelos."
   }
 }

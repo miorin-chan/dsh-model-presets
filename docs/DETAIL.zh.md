@@ -1,1 +1,3 @@
-添加预设不会切换模型，只有在输入框的模型菜单中选用预设才会生效。
+![模型菜单里的三档预设滑块](assets/screenshots/main-light.png)
+
+[查看使用指南](https://github.com/miorin-chan/dsh-model-presets/blob/main/README.zh.md)

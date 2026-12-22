@@ -34,7 +34,8 @@
     "DESIGN.md",
     "CHANGELOG.md",
     "docs/IMPLEMENTATION.md",
-    "docs/DETAIL.*.md",
+    "docs/DETAIL.md",
+    "docs/DETAIL.zh.md",
     "docs/VERIFICATION.md",
     "docs/assets/screenshots"
   ],

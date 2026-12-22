@@ -1,7 +1,6 @@
 {
   "meta": {
-    "title": "Modellvorgaben",
-    "description": "Speichern Sie Modell und Denkaufwand zusammen und wechseln Sie die Vorgabe direkt im Modellmenü.",
-    "detail": "docs/DETAIL.de.md"
+    "title": "Modellvoreinstellungen",
+    "description": "Speichern Sie Modell und Denkaufwand zusammen und wechseln Sie die Voreinstellung direkt im Modellmenü."
   }
 }
