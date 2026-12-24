@@ -88,7 +88,7 @@ test('only registers additive slots, opens the same editor, and tears everything
 
 test('the team shortcut targets only the originating session and cancelling never writes', async () => {
   const env = client()
-  assert.ok(plugin.inject.includes('remote.agentTeams'))
+  assert.ok(plugin.inject.includes('remote:agentTeams'))
   const { team, open } = env.slots.get('conversation.input.model.pane').inject('test')
   const { dialog } = env.slots.get('shell.overlay').inject()
   assert.equal(await team.save(true), null)

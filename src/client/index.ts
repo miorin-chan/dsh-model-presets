@@ -21,7 +21,7 @@ declare module '@deepseek-ai/dsh-client-ui-slots/client' {
   }
 }
 
-export const inject = ['slots', 'locale', 'configForms', 'modelDirectories', 'sessions', 'remote', 'remote.models', 'remote.agentTeams']
+export const inject = ['slots', 'locale', 'configForms', 'modelDirectories', 'sessions', 'remote', 'remote:models', 'remote:agentTeams']
 
 export function apply(ctx: Context): void {
   ctx.effect(() => ctx.locale.register(NS, LABELS), `${NS}: labels`)
