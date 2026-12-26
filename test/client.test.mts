@@ -1,102 +1,138 @@
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
-import { createRequire } from 'node:module'
 import { test } from 'node:test'
+import {
+  DSH_LOCALES,
+  assertEightLocaleParity,
+  createTestConfigForm,
+  createTestContext,
+  loadClientBundle,
+} from '@miorin/dsh-plugin-test-kit'
 import { Config, apply } from '../index.js'
 
-const require = createRequire(import.meta.url)
 const id = 'dsh-model-presets'
-let registration
-globalThis.window = { __ModuleLoader__: { load(entry) { registration = entry } } }
-await import('../client.js')
-delete globalThis.window
-assert.equal(registration.id, '@miorin/dsh-model-presets')
-const plugin = registration.factory(name => {
-  if (name === '@deepseek-ai/dsh-client-ui-primitives') return {}
-  assert.ok(['react', 'react/jsx-runtime', 'react-dom'].includes(name), `unsupported browser dependency ${name}`)
-  return require(name)
+const loaded = loadClientBundle(new URL('../client.js', import.meta.url), {
+  expectedId: '@miorin/dsh-model-presets',
 })
+const plugin = loaded.plugin
 
 function client() {
-  const disposers = new Set()
-  const slots = new Map()
-  const locales = new Map()
   const directory = { session: 'test' }
-  const presetForm = {}
-  const requests = []
-  const ctx = {
-    effect(install) { const dispose = install(); disposers.add(dispose); return dispose },
-    locale: {
-      register(key, labels) { locales.set(key, labels); return () => locales.delete(key) },
-      bind(namespace) { assert.equal(namespace, 'agent-team'); return key => key },
-    },
-    slots: {
-      inject(name, install) {
-        const result = install()
-        const undo = typeof result === 'function' ? [result] : [...result]
-        const dispose = () => { for (const release of undo.splice(0).reverse()) release() }
-        disposers.add(dispose)
-        return dispose
+  const presetForm = createTestConfigForm()
+  const requests: unknown[] = []
+  const ctx = createTestContext({
+    services: {
+      modelDirectories: {
+        directoryFor(session: string) {
+          assert.equal(session, 'test')
+          return directory
+        },
       },
-      register(meta, render) {
-        assert.equal(typeof render, 'function')
-        assert.equal(meta.locale, id)
-        slots.set(meta.name, meta)
-        return () => slots.delete(meta.name)
+      remote: {
+        models: {
+          async catalog() {
+            requests.push('catalog')
+            return { ok: true, value: { groups: [] } }
+          },
+        },
+        agentTeams: {
+          async setEnabled(session: string, enabled: boolean) {
+            requests.push({ session, enabled })
+            return { ok: true }
+          },
+        },
       },
     },
-    configForms: { get(key) { assert.equal(key, id); return presetForm } },
-    modelDirectories: { directoryFor(session) { assert.equal(session, 'test'); return directory } },
-    remote: {
-      models: { async catalog() { requests.push('catalog'); return { ok: true, value: { groups: [] } } } },
-      agentTeams: { async setEnabled(session, enabled) { requests.push({ session, enabled }); return { ok: true } } },
+  })
+  // @miorin/dsh-plugin-test-kit@0.1.1 spreads iterable slot disposers only on unmount; drain generator callbacks eagerly.
+  const baseSlots = ctx.slots
+  const slots = Object.create(baseSlots) as typeof baseSlots
+  slots.inject = (name, callback) => baseSlots.inject(name, () => {
+    const result = callback()
+    return result !== undefined && typeof result !== 'function' ? [...result] : result
+  })
+  ctx.setService('slots', slots)
+  ctx.configForms.register(id, presetForm)
+  plugin.apply(ctx)
+  return {
+    ctx,
+    requests,
+    directory,
+    presetForm,
+    dispose() {
+      ctx.disposeSync()
+      ctx.assertClean()
     },
   }
-  plugin.apply(ctx)
-  return { slots, locales, requests, directory, presetForm, dispose() { for (const dispose of disposers) dispose() } }
 }
 
 test('only registers additive slots, opens the same editor, and tears everything down', async () => {
   const env = client()
-  assert.deepEqual([...env.slots.keys()], ['shell.overlay', 'conversation.input.model.pane', 'conversation.input.model.options', 'plugins.bundle.config'])
-  const pane = env.slots.get('conversation.input.model.pane')
+  const slotNames = [
+    'shell.overlay',
+    'conversation.input.model.pane',
+    'conversation.input.model.options',
+    'plugins.bundle.config',
+  ]
+  for (const name of slotNames) {
+    assert.equal(env.ctx.slots.entriesOfSlot(name).length, 1)
+    assert.equal(env.ctx.slots.require(name).options.locale, id)
+  }
+  const pane = env.ctx.slots.require('conversation.input.model.pane').options
   assert.equal(pane.key, id)
-  assert.equal(pane.inject('test').directory, env.directory)
-  assert.ok(plugin.inject.includes('modelDirectories') && plugin.inject.includes('configForms'))
-  const menu = env.slots.get('conversation.input.model.options')
+  assert.equal((pane.inject as (session: string) => { directory: unknown })('test').directory, env.directory)
+  assert.ok(plugin.inject!.includes('modelDirectories') && plugin.inject!.includes('configForms'))
+  const menu = env.ctx.slots.require('conversation.input.model.options').options
   assert.equal(menu.id, id)
-  assert.ok(menu.order > 0)
-  const injected = menu.inject('test')
+  assert.ok((menu.order ?? 0) > 0)
+  const injected = (menu.inject as (session: string) => {
+    directory: unknown
+    presetForm: unknown
+    open: (req: unknown) => void
+  })('test')
   assert.equal(injected.directory, env.directory)
-  const settings = env.slots.get('plugins.bundle.config')
-  assert.equal(settings.key, registration.id)
-  assert.equal(settings.inject().presetForm, injected.presetForm)
+  const settings = env.ctx.slots.require('plugins.bundle.config').options
+  assert.equal(settings.key, loaded.id)
+  const settingsInjected = settings.inject!() as { presetForm: unknown; loadGroups: () => Promise<unknown[]> }
+  assert.equal(settingsInjected.presetForm, injected.presetForm)
   assert.deepEqual(env.requests, [], 'neither registration nor opening the menu fetches history or a catalog')
-  assert.deepEqual(await settings.inject().loadGroups(), [])
+  assert.deepEqual(await settingsInjected.loadGroups(), [])
   assert.deepEqual(env.requests, ['catalog'])
-  const { dialog } = env.slots.get('shell.overlay').inject()
+  const { dialog } = env.ctx.slots.require('shell.overlay').options.inject!() as {
+    dialog: {
+      subscribe: (listener: () => void) => () => void
+      getSnapshot: () => { start?: string } | null
+    }
+  }
   let updates = 0
   const unsubscribe = dialog.subscribe(() => updates++)
   injected.open({ start: 'add', groups: [] })
-  assert.equal(dialog.getSnapshot().start, 'add')
+  assert.equal(dialog.getSnapshot()?.start, 'add')
   env.dispose()
   assert.equal(dialog.getSnapshot(), null)
   assert.equal(updates, 2)
   unsubscribe()
-  assert.equal(env.slots.size + env.locales.size, 0)
 })
 
 test('the team shortcut targets only the originating session and cancelling never writes', async () => {
   const env = client()
-  assert.ok(plugin.inject.includes('remote:agentTeams'))
-  const { team, open } = env.slots.get('conversation.input.model.pane').inject('test')
-  const { dialog } = env.slots.get('shell.overlay').inject()
+  assert.ok(plugin.inject!.includes('remote:agentTeams'))
+  const { team, open } = (env.ctx.slots.require('conversation.input.model.pane').options.inject as (session: string) => {
+    team: { save: (enabled: boolean) => Promise<string | null> }
+    open: (req: unknown) => void
+  })('test')
+  const { dialog } = env.ctx.slots.require('shell.overlay').options.inject!() as {
+    dialog: {
+      close: () => void
+      getSnapshot: () => { team: { save: (enabled: boolean) => Promise<string | null> } } | null
+    }
+  }
   assert.equal(await team.save(true), null)
   open({ start: 'disableTeam', team })
   dialog.close()
   assert.deepEqual(env.requests, [{ session: 'test', enabled: true }])
   open({ start: 'disableTeam', team })
-  assert.equal(await dialog.getSnapshot().team.save(false), null)
+  assert.equal(await dialog.getSnapshot()!.team.save(false), null)
   assert.deepEqual(env.requests, [{ session: 'test', enabled: true }, { session: 'test', enabled: false }])
   env.dispose()
   assert.equal(dialog.getSnapshot(), null)
@@ -104,16 +140,10 @@ test('the team shortcut targets only the originating session and cancelling neve
 
 test('all eight localized dictionaries, placeholders and plugin detail documents agree', async () => {
   const env = client()
-  const labels = env.locales.get(id)
-  const keys = Object.keys(labels.en).sort()
-  const tokens = text => text.match(/\{\w+\}/g)?.sort() ?? []
-  assert.deepEqual(Object.keys(labels).sort(), ['de', 'en', 'es', 'fr', 'ja', 'pt', 'ru', 'zh'])
-  for (const [language, dictionary] of Object.entries(labels)) {
-    assert.deepEqual(Object.keys(dictionary).sort(), keys)
-    for (const key of keys) {
-      assert.ok(dictionary[key].trim())
-      assert.deepEqual(tokens(dictionary[key]), tokens(labels.en[key]))
-    }
+  const labels = env.ctx.locale.getNamespace(id)
+  assert.ok(labels)
+  assertEightLocaleParity(labels)
+  for (const language of DSH_LOCALES) {
     const { meta } = JSON.parse(await readFile(new URL(`../locale/${language}.json`, import.meta.url), 'utf8'))
     assert.ok(meta.title && meta.description)
     const detail = language === 'en' ? 'docs/DETAIL.md' : language === 'zh' ? 'docs/DETAIL.zh.md' : undefined
@@ -124,7 +154,7 @@ test('all eight localized dictionaries, placeholders and plugin detail documents
 })
 
 test('volatile configuration round-trips ordered routes and rejects invalid fields', () => {
-  const read = presets => Config({ presets }).presets.get()
+  const read = (presets: unknown) => Config({ presets }).presets.get()
   const valid = [{ provider: 'p', model: 'org/m', name: 'Quick', reasoningEffort: 'low' }, { provider: 'p', model: 'org/m' }]
   assert.deepEqual(Config({}).presets.get(), [])
   assert.deepEqual(read(structuredClone(valid)), valid)
@@ -148,16 +178,24 @@ test('the slider defaults on for new and legacy configs and respects an explicit
 
 test('Host gives the custom form ownership and returns its cleanup', () => {
   let disposed = false
-  let cleanup
+  let cleanup: (() => void) | undefined
   const fiber = {}
-  apply({ fiber, inject(names, use) {
-    assert.deepEqual(names, ['settings'])
-    use({ effect(fn) { cleanup = fn() }, settings: { configure(options, owner) {
-      assert.equal(owner, fiber)
-      assert.deepEqual(options, { auto: false })
-      return () => { disposed = true }
-    } } })
-  } })
-  cleanup()
+  apply({
+    fiber,
+    inject(names: string[], use: (ctx: unknown) => void) {
+      assert.deepEqual(names, ['settings'])
+      use({
+        effect(fn: () => () => void) { cleanup = fn() },
+        settings: {
+          configure(options: unknown, owner: unknown) {
+            assert.equal(owner, fiber)
+            assert.deepEqual(options, { auto: false })
+            return () => { disposed = true }
+          },
+        },
+      })
+    },
+  })
+  cleanup!()
   assert.equal(disposed, true)
 })

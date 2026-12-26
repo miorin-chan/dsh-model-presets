@@ -65,6 +65,9 @@ importers:
       '@miorin/dsh-plugin-knobs-ui':
         specifier: 0.1.2
         version: 0.1.2(react@19.3.1)
+      '@miorin/dsh-plugin-test-kit':
+        specifier: 0.1.1
+        version: 0.1.1(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@miorin/dsh-session-list':
         specifier: 0.2.1
         version: 0.2.1(@deepseek-ai/cordis@4.2.2-alpha.3)(@deepseek-ai/dsh-error@0.4.0-alpha.1(@deepseek-ai/cordis@4.2.2-alpha.3))(@deepseek-ai/dsh-host-directory-picker@0.3.0-rc.4(@deepseek-ai/cordis@4.2.2-alpha.3))(@deepseek-ai/dsh-session@0.4.0-alpha.1(@deepseek-ai/cordis@4.2.2-alpha.3)(@deepseek-ai/dsh-llm@0.4.0-alpha.1(@deepseek-ai/cordis@4.2.2-alpha.3)(@deepseek-ai/dsh-error@0.4.0-alpha.1(@deepseek-ai/cordis@4.2.2-alpha.3))))(@deepseek-ai/dsh-storage-domain@0.3.0-rc.4(@deepseek-ai/cordis@4.2.2-alpha.3)(@deepseek-ai/dsh-storage@0.3.0-rc.4(@deepseek-ai/cordis@4.2.2-alpha.3)))(@deepseek-ai/dsh-typert-protocol@0.4.0-alpha.1(@deepseek-ai/cordis@4.2.2-alpha.3)(@deepseek-ai/dsh-error@0.4.0-alpha.1(@deepseek-ai/cordis@4.2.2-alpha.3)))(react@19.3.1)
@@ -924,6 +927,21 @@ packages:
     engines: {node: ^22.18.0 || >=24.11.0}
     peerDependencies:
       react: ^18.3.0 || ^19.0.0
+
+  '@miorin/dsh-plugin-test-kit@0.1.1':
+    resolution: {integrity: sha512-Z8hPOPGpqEduHSn3h7n851kIoI0dJ/kKlLwrVip0tXayaO5edR/rmcKE1qwt48yhg9zJpQcrj6oYFEgCHxn2JQ==}
+    engines: {node: ^22.18.0 || >=24.11.0}
+    peerDependencies:
+      jsdom: ^25.0.0 || ^26.0.0
+      react: ^18.3.0 || ^19.0.0
+      react-dom: ^18.3.0 || ^19.0.0
+    peerDependenciesMeta:
+      jsdom:
+        optional: true
+      react:
+        optional: true
+      react-dom:
+        optional: true
 
   '@miorin/dsh-session-list@0.2.1':
     resolution: {integrity: sha512-tYzcRKLls5zPcCqnA8eRSKiIwsMaVZxuim1xZnikHSWQNmZexIbZHFTORxglhiWAPqd7Q802v4XsvHo3Rfz2qg==}
@@ -1900,6 +1918,11 @@ snapshots:
   '@miorin/dsh-plugin-knobs-ui@0.1.2(react@19.3.1)':
     dependencies:
       react: 19.3.1
+
+  '@miorin/dsh-plugin-test-kit@0.1.1(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
+    optionalDependencies:
+      react: 19.3.1
+      react-dom: 19.3.1(react@19.3.1)
 
   '@miorin/dsh-session-list@0.2.1(@deepseek-ai/cordis@4.2.2-alpha.3)(@deepseek-ai/dsh-error@0.4.0-alpha.1(@deepseek-ai/cordis@4.2.2-alpha.3))(@deepseek-ai/dsh-host-directory-picker@0.3.0-rc.4(@deepseek-ai/cordis@4.2.2-alpha.3))(@deepseek-ai/dsh-session@0.4.0-alpha.1(@deepseek-ai/cordis@4.2.2-alpha.3)(@deepseek-ai/dsh-llm@0.4.0-alpha.1(@deepseek-ai/cordis@4.2.2-alpha.3)(@deepseek-ai/dsh-error@0.4.0-alpha.1(@deepseek-ai/cordis@4.2.2-alpha.3))))(@deepseek-ai/dsh-storage-domain@0.3.0-rc.4(@deepseek-ai/cordis@4.2.2-alpha.3)(@deepseek-ai/dsh-storage@0.3.0-rc.4(@deepseek-ai/cordis@4.2.2-alpha.3)))(@deepseek-ai/dsh-typert-protocol@0.4.0-alpha.1(@deepseek-ai/cordis@4.2.2-alpha.3)(@deepseek-ai/dsh-error@0.4.0-alpha.1(@deepseek-ai/cordis@4.2.2-alpha.3)))(react@19.3.1)':
     dependencies:

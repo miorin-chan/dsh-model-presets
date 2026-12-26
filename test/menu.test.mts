@@ -1,34 +1,59 @@
 import assert from 'node:assert/strict'
 import { createRequire } from 'node:module'
 import { test } from 'node:test'
-import { fileURLToPath } from 'node:url'
-import { build } from 'esbuild'
+import {
+  createObservableSource,
+  createTestConfigForm,
+  createTestContext,
+  loadClientBundle,
+} from '@miorin/dsh-plugin-test-kit'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 
-const compiled = await build({
-  entryPoints: [fileURLToPath(new URL('../src/client/menu.tsx', import.meta.url))],
-  bundle: true, write: false, format: 'cjs', jsx: 'automatic', external: ['react', '@deepseek-ai/*'],
-})
-const menuModule = { exports: {} as { PresetMenu: (props: unknown) => unknown } }
 const require = createRequire(import.meta.url)
+const react = require('react') as typeof import('react')
+const serverReact = {
+  ...react,
+  useSyncExternalStore: <T,>(
+    subscribe: (onStoreChange: () => void) => () => void,
+    getSnapshot: () => T,
+  ) => react.useSyncExternalStore(subscribe, getSnapshot, getSnapshot),
+}
 const icon = (name: string) => () => createElement('svg', { 'data-icon': name })
-new Function('module', 'require', compiled.outputFiles[0].text)(menuModule, (name: string) => {
-  if (name === 'react') {
-    const react = require('react')
-    return { ...react, useSyncExternalStore: (sub: unknown, get: unknown) => react.useSyncExternalStore(sub, get, get) }
-  }
-  if (name === '@deepseek-ai/dsh-client-ui-primitives') {
-    return {
-      IconCheckOutlineRegular: icon('check'), IconChevronRightOutlineRegular: icon('chevron'),
-      IconPlusOutlineRegular: icon('plus'), IconRefreshOutlineRegular: icon('refresh'),
-      IconSettingsOutlineRegular: icon('settings'),
-    }
-  }
-  return require(name)
+const loaded = loadClientBundle(new URL('../client.js', import.meta.url), {
+  expectedId: '@miorin/dsh-model-presets',
+  react: serverReact,
+  primitiveOverrides: {
+    IconCheckOutlineRegular: icon('check'),
+    IconChevronRightOutlineRegular: icon('chevron'),
+    IconPlusOutlineRegular: icon('plus'),
+    IconRefreshOutlineRegular: icon('refresh'),
+    IconSettingsOutlineRegular: icon('settings'),
+  },
 })
 
-const { PresetMenu } = menuModule.exports
+const ctx = createTestContext({
+  services: {
+    modelDirectories: { directoryFor: () => ({}) },
+    remote: {
+      models: { catalog: async () => ({ ok: true, value: { groups: [] } }) },
+      agentTeams: { setEnabled: async () => ({ ok: true }) },
+    },
+  },
+})
+// @miorin/dsh-plugin-test-kit@0.1.1 spreads iterable slot disposers only on unmount; drain generator callbacks eagerly.
+const baseSlots = ctx.slots
+const slots = Object.create(baseSlots) as typeof baseSlots
+slots.inject = (name, callback) => baseSlots.inject(name, () => {
+  const result = callback()
+  return result !== undefined && typeof result !== 'function' ? [...result] : result
+})
+ctx.setService('slots', slots)
+loaded.plugin.apply(ctx)
+const PresetMenu = ctx.slots.require('conversation.input.model.options').component as (props: unknown) => unknown
+ctx.disposeSync()
+ctx.assertClean()
+
 const reasoning = { defaultEffort: 'high', efforts: [{ id: 'high', name: 'High' }, { id: 'low', name: 'Low' }] }
 const groups = [{ id: 'a', name: 'Local A', models: [{ id: 'nova', name: 'Nova', reasoning }, { id: 'mini', name: 'Mini' }] }]
 const auto = { provider: 'a', model: 'nova' }
@@ -50,17 +75,20 @@ function renderMenu(input: MenuCase = {}) {
     lastUsed = high, projectionLoaded = true, locked = false, pending = null, routable = true, select,
   } = input
   const events: unknown[] = []
-  const snapshot = { groups, current, pending, routable }
-  const formSnapshot = { status: ready ? 'ready' : 'loading', writable, revision: 1, value: { usePresetSlider: slider, presets } }
+  const store = createObservableSource({ groups, current, pending, routable })
+  const presetForm = createTestConfigForm(
+    { usePresetSlider: slider, presets },
+    { status: ready ? 'ready' : 'loading', writable, revision: 1 },
+  )
   const props = {
     t, locked,
     dismiss: () => events.push('dismiss'),
     reportFailure: (message: string) => events.push(message),
     open: (request: unknown) => events.push(request),
     openPane: (pane: unknown) => events.push(pane),
-    presetForm: { subscribe: () => () => {}, getSnapshot: () => formSnapshot },
+    presetForm,
     directory: {
-      store: { subscribe: () => () => {}, getSnapshot: () => snapshot },
+      store,
       select: select ?? (async (value: unknown) => { events.push(value); return { ok: true } }),
     },
     useProjection: (key: string) => {
