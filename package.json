@@ -1,6 +1,6 @@
 {
   "name": "@miorin/dsh-model-presets",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "license": "MIT",
   "description": "Save the current model and reasoning effort in the model menu, then switch presets in one click.",
   "type": "module",

@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.2 — 2026-12-26
+
+- Support the DSH 0.4.0 release line (colon separator for remote service keys).
+
 ## 0.1.1 — 2026-12-22
 
 - Reset to the session last-used model from the model menu, prevent slider flicker during preview,
