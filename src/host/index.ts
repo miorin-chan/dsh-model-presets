@@ -1,6 +1,7 @@
 import type { Context } from '@deepseek-ai/cordis'
 import type {} from '@deepseek-ai/dsh-settings'
 // Bundled schema constructors from @deepseek-ai/schemastery 3.20.1, src/index.ts.
+import { disableAutoSettingsForm } from '@miorin/dsh-plugin-knobs-ui/host'
 import Schema from '@deepseek-ai/schemastery'
 
 /** Route identifiers are opaque. In particular, a model id can contain slashes. */
@@ -19,7 +20,5 @@ export const Config = Schema.object({
 
 /** The plugin page and the composer share one revisioned Settings form. */
 export function apply(ctx: Context): void {
-  ctx.inject(['settings'], scope => {
-    scope.effect(() => scope.settings.configure({ auto: false }, ctx.fiber))
-  })
+  disableAutoSettingsForm(ctx)
 }

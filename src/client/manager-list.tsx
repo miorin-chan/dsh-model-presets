@@ -4,8 +4,7 @@ import {
 } from '@deepseek-ai/dsh-client-ui-primitives'
 import type { Translate } from './labels.js'
 import { choiceKey, describe, type Groups, type Preset } from './presets.js'
-import { rowOffset } from './reorder.js'
-import { usePresetDrag, type Move } from './use-preset-drag.js'
+import { rowOffset, usePointerListDrag, type PointerListMove } from '@miorin/dsh-client-micro-ui/pointer-list-drag'
 
 export function Summary({ title, detail, unavailable }: ReturnType<typeof describe>) {
   return <span className="dsmp-summary">
@@ -23,12 +22,19 @@ interface ListProps {
   locked: boolean
   edit: (index: number) => void
   remove: (index: number) => void
-  move: Move
+  move: PointerListMove
 }
 
 export function PresetList({ t, groups, presets, revision, locked, edit, remove, move }: ListProps) {
   const draggable = !locked && presets.length > 1
-  const { preview, start, track, drop, cancel } = usePresetDrag(draggable, revision, move)
+  const { preview, start, track, drop, cancel } = usePointerListDrag({
+    enabled: draggable,
+    revision,
+    listSelector: '.dsmp-rows',
+    scrollSelector: '.dsmp-body',
+    rowSelector: '.dsmp-row',
+    move,
+  })
   // Pointer frames only change row offsets. Keep catalog lookups out of that path.
   const rows = useMemo(() => {
     const keys = presets.map(choiceKey)

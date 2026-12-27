@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { dragIntent, dragPlacement, rowOffset } from '../src/client/reorder.ts'
+import { dragIntent, dragPlacement, rowOffset } from '@miorin/dsh-client-micro-ui/pointer-list-drag'
 
 const heights = [54, 72, 54, 90]
 
