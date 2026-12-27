@@ -106,9 +106,10 @@ type ButtonElement = { props: { disabled?: boolean; onClick?: () => void } }
 function findResetButton(node: unknown): ButtonElement | undefined {
   if (!node || typeof node !== 'object') return undefined
   if (Array.isArray(node)) return node.map(findResetButton).find(Boolean)
-  const el = node as { type?: unknown; props?: { className?: string; children?: unknown } }
+  const el = node as { type?: unknown; props?: { className?: string; children?: unknown; target?: unknown } }
   if (el.props?.className?.includes('dsmp-reset')) return el.props.children as ButtonElement
-  if (typeof el.type === 'function' && el.type.name === 'ResetEntry') return findResetButton(el.type(el.props))
+  // Component names do not survive the build; the reset entry is the only component given a `target`.
+  if (typeof el.type === 'function' && el.props?.target !== undefined) return findResetButton(el.type(el.props))
   return findResetButton(el.props?.children)
 }
 
