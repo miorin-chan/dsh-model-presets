@@ -145,7 +145,7 @@ const STYLE = `
   background: color-mix(in srgb, var(--dsmp-accent) 14%, transparent); }
 .dsmp-compact[aria-busy=false] .dsmp-icon[aria-pressed=true]:disabled { background: color-mix(in srgb, var(--dsmp-accent) 8%, transparent); }
 .dsmp-head .dsmp-icon[aria-busy=true] { cursor: progress; }
-.dsmp-head .dsmp-icon[aria-pressed=true]:enabled:hover { background: color-mix(in srgb, var(--dsmp-accent) 22%, transparent); }
+@media (hover: hover) { .dsmp-head .dsmp-icon[aria-pressed=true]:enabled:hover { background: color-mix(in srgb, var(--dsmp-accent) 22%, transparent); } }
 .dsmp-head svg, .dsmp-option svg { flex: none; }
 .dsmp-manual { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; }
 .dsmp-card .dsmp-add { position: absolute; inset-inline-end: 8px; top: 30px; height: 22px; }

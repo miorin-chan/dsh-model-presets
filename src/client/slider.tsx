@@ -36,8 +36,8 @@ export function PresetSlider({ selectionKey, items, selected, disabled, label, u
     const active = gesture.current
     if (!active) return
     gesture.current = null
-    if (active.pointer !== null && slider.current?.hasPointerCapture(active.pointer)) {
-      slider.current.releasePointerCapture(active.pointer)
+    if (active.pointer !== null && slider.current?.hasPointerCapture?.(active.pointer)) {
+      slider.current?.releasePointerCapture?.(active.pointer)
     }
     setPreview(null)
     onPreview(null)
@@ -68,7 +68,7 @@ export function PresetSlider({ selectionKey, items, selected, disabled, label, u
     if (next < 0) return
     event.preventDefault()
     event.currentTarget.focus({ preventScroll: true })
-    event.currentTarget.setPointerCapture(event.pointerId)
+    event.currentTarget.setPointerCapture?.(event.pointerId)
     show(next, event.pointerId)
   }
 
