@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.3 — 2026-12-28
+
+- Use shared pointer controls to reorder presets and minify the client bundle.
+
 ## 0.1.2 — 2026-12-26
 
 - Support the DSH 0.4.0 release line (colon separator for remote service keys).
