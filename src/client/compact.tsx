@@ -129,6 +129,9 @@ function Panel(props: Props & { form: ReturnType<typeof usePresets>; state: Mode
 
 const STYLE = `
 .dsmp-compact { color: var(--dsw-alias-label-primary); --dsmp-accent: var(--dsw-alias-state-business-primary, var(--dsw-alias-link)); }
+/* Give only the choices the space left below Back inside the native detail pane. */
+[data-model-menu] > :has(.dsmp-back), .dsmp-compact:has(.dsmp-back) { display: flex; flex-direction: column; min-height: 0; }
+.dsmp-compact [role=menu] { overflow-y: auto; overscroll-behavior: contain; }
 .dsmp-compact button { display: flex; align-items: center; justify-content: center; gap: 3px; cursor: pointer;
   border: 0; padding: 0; background: transparent; color: inherit; font: inherit; border-radius: var(--dsw-radius-sm); min-width: 0; }
 .dsmp-compact button:disabled { cursor: default; }
@@ -136,10 +139,10 @@ const STYLE = `
 .dsmp-compact[aria-busy=false] button:disabled, .dsmp-compact .dsmp-option:disabled { color: var(--dsw-alias-label-dimmed); }
 .dsmp-compact button:focus-visible { outline: 2px solid var(--dsw-focus-ring-color, currentColor); outline-offset: -2px; }
 @media (hover: hover) { .dsmp-compact button:enabled:hover { background: var(--dsw-alias-interactive-bg-hover); } }
-.dsmp-card { box-sizing: border-box; position: relative; height: 96px; padding: 4px 8px; }
-.dsmp-head { display: grid; grid-template-columns: 28px minmax(0, 1fr) 28px; align-items: start; height: 48px;
+.dsmp-card { --side-width: 28px; --effort-height: 26px; --name-height: 22px; position: relative; padding: 4px 8px; }
+.dsmp-head { display: grid; grid-template-columns: var(--side-width) minmax(0, 1fr) var(--side-width); align-items: start;
   --dsmp-accent-text: color-mix(in srgb, var(--dsmp-accent) 72%, var(--dsw-alias-label-primary)); }
-.dsmp-head .dsmp-icon, .dsmp-compact .dsmp-add { width: 28px; height: 26px; color: var(--dsw-alias-label-secondary); }
+.dsmp-head .dsmp-icon, .dsmp-compact .dsmp-add { width: var(--side-width); height: var(--effort-height); color: var(--dsw-alias-label-secondary); }
 .dsmp-head .dsmp-icon[aria-pressed=true] {
   color: var(--dsmp-accent-text);
   background: color-mix(in srgb, var(--dsmp-accent) 14%, transparent); }
@@ -148,17 +151,25 @@ const STYLE = `
 @media (hover: hover) { .dsmp-head .dsmp-icon[aria-pressed=true]:enabled:hover { background: color-mix(in srgb, var(--dsmp-accent) 22%, transparent); } }
 .dsmp-head svg, .dsmp-option svg { flex: none; }
 .dsmp-manual { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; }
-.dsmp-card .dsmp-add { position: absolute; inset-inline-end: 8px; top: 30px; height: 22px; }
+.dsmp-card .dsmp-add { position: absolute; inset-inline-end: 8px; top: calc(4px + var(--effort-height)); height: var(--name-height); }
 .dsmp-center { display: flex; flex-direction: column; align-items: center; min-width: 0; }
 .dsmp-center button { max-width: 100%; padding-inline: 4px; }
-.dsmp-center .dsmp-effort { height: 26px; font-size: 15px; line-height: 20px; font-weight: 500;
+.dsmp-center .dsmp-effort { height: var(--effort-height); font-size: 15px; line-height: 20px; font-weight: 500;
   color: var(--dsmp-accent-text); }
-.dsmp-center .dsmp-name { box-sizing: border-box; height: 22px; padding-inline-start: 19px;
+.dsmp-center .dsmp-name { box-sizing: border-box; height: var(--name-height); padding-inline-start: 19px;
   font-size: 13px; line-height: 18px; font-weight: 400; color: var(--dsw-alias-label-secondary); }
 .dsmp-compact bdi, .dsmp-compact small { display: block; white-space: nowrap; text-overflow: ellipsis; overflow: hidden; }
-.dsmp-compact .dsmp-back { height: 30px; padding-inline: 8px; font-size: 12px; color: var(--dsw-alias-label-secondary); }
+.dsmp-compact .dsmp-back { align-self: start; flex: none; height: 30px; padding-inline: 8px; font-size: 12px; color: var(--dsw-alias-label-secondary); }
 .dsmp-compact .dsmp-option { width: 100%; text-align: start; padding: 5px 8px; font-size: 13px; line-height: 18px; }
 .dsmp-option span { min-width: 0; flex: 1; }
 .dsmp-option small { font-size: 12px; color: var(--dsw-alias-label-secondary); }
 .dsmp-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+@media (pointer: coarse) {
+  .dsmp-card { --side-width: 44px; --effort-height: 44px; --name-height: 44px; }
+  .dsmp-center button { min-width: 44px; }
+  .dsmp-compact .dsmp-back, .dsmp-compact .dsmp-slider { height: 44px; }
+  .dsmp-center .dsmp-effort { font-size: 17px; }
+  .dsmp-center .dsmp-name, .dsmp-compact .dsmp-back { font-size: 14px; }
+  .dsmp-compact button:enabled:active { background: var(--dsw-alias-interactive-bg-active); }
+}
 `

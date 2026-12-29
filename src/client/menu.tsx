@@ -148,4 +148,10 @@ const MENU_STYLE = `
 .dsmp-actions button { width: auto; min-width: 0; }
 .dsmp-actions > :first-child { flex: 1; }
 .dsmp-heading { padding-inline: 7px; color: var(--dsw-alias-label-tertiary); font-size: 11px; line-height: 16px; font-weight: 500; }
+@media (pointer: coarse) {
+  /* In landscape, a fixed action row can consume all the space left for presets. */
+  .dsmp-list { overflow-y: auto; overscroll-behavior: contain; }
+  .dsmp-list .dsmp-choices { flex: none; max-height: none; overflow: visible; }
+  .dsmp-actions button { min-width: 44px; justify-content: center; }
+}
 `

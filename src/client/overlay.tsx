@@ -73,10 +73,22 @@ function Editor({ request, presetForm, dialog, t, useSessions }: OverlayProps & 
 // The host unmounts both preset slots when drilling into model, effort or team settings.
 // Keep their shared surface anchored between the viewport gutters throughout navigation.
 const MENU_POSITION = `
-@supports (justify-self: anchor-center) {
-  [data-model-menu][role] { left: 12px; right: 12px; justify-self: anchor-center; }
+@supports (position-area: top span-all) {
+  /* Let the card straddle the trigger. Trying each side separately can send it to the viewport top. */
+  [data-model-menu][role] {
+    --dsmp-top: max(12px, var(--dsh-frame-overlay-top, 12px));
+    position-area: top span-all;
+    position-try-fallbacks: flip-block;
+    justify-self: anchor-center;
+    margin: var(--dsmp-top) 12px 8px;
+    max-height: min(360px, 100% - var(--dsmp-top) - 8px);
+  }
 }
 [data-model-menu]:has(.dsmp-compact, .dsmp-links) {
   width: min(272px, calc(100vw - 24px));
+}
+@media (pointer: coarse) {
+  [data-model-menu][role] { width: min(344px, calc(100vw - 24px)); }
+  [data-model-menu] :is([role=menuitem], [role=menuitemradio]) { min-height: 44px; }
 }
 `
