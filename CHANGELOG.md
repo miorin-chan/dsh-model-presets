@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.4 — 2026-12-29
+
+- Add full-window showcase scene for organization profile.
+- Keep the model menu anchored and touch-friendly on mobile.
+- Guard pointer capture calls and wrap active hover style.
+
 ## 0.1.3 — 2026-12-28
 
 - Use shared pointer controls to reorder presets and minify the client bundle.
