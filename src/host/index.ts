@@ -19,6 +19,6 @@ export const Config = Schema.object({
 })
 
 /** The plugin page and the composer share one revisioned Settings form. */
-export function apply(ctx: Context): void {
+export function apply(ctx: Pick<Context, 'fiber' | 'inject'>): void {
   disableAutoSettingsForm(ctx)
 }
