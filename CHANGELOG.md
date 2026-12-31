@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- Save and manage presets per ACP agent, reuse the slider and recent suggestions, and reset to the last request.
+- Keep observed effort choices available offline and show partial model changes when an agent rejects the effort.
+
 ## 0.1.5 — 2026-12-30
 
 - Support DSH 0.4.1 and align the installation range and build dependencies with this release line.

@@ -166,6 +166,16 @@ test('volatile configuration round-trips ordered routes and rejects invalid fiel
   assert.throws(() => read('invalid'), /expect.*array/i)
 })
 
+test('ACP settings preserve an explicit empty option and validate nested profile rows', () => {
+  const read = (acpPresets: unknown) => Config({ acpPresets }).acpPresets.get()
+  const valid = { agent: [{ model: 'a/b' }, { model: 'a/b', effort: '' }], other: [{ model: 'b', effort: 'high' }] }
+  assert.deepEqual(Config({}).acpPresets.get(), {})
+  assert.deepEqual(read(structuredClone(valid)), valid)
+  assert.throws(() => read({ agent: [{ model: ' ' }] }), /model expect string/)
+  assert.throws(() => read({ agent: [{ model: 'ok', effort: false }] }), /effort expected string/)
+  assert.throws(() => read({ agent: 'bad' }), /expect.*array/i)
+})
+
 test('the slider defaults on for new and legacy configs and respects an explicit opt-out', () => {
   const presets = [{ provider: 'a', model: 'first', name: 'Legacy' }, { provider: 'b', model: 'second' }]
   assert.equal(Config({}).usePresetSlider.get(), true)

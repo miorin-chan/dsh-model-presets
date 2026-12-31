@@ -4,6 +4,7 @@ import {
   Button, IconPlusOutlineRegular, Modal, StateDot,
 } from '@deepseek-ai/dsh-client-ui-primitives'
 import type { Translate } from './labels.js'
+import type { AcpSource } from './acp.js'
 import { Editor, PositionPicker } from './manager-editor.js'
 import { PresetList, Summary } from './manager-list.js'
 import { RecentPresets } from './recent-presets.js'
@@ -12,6 +13,7 @@ import {
 } from './presets.js'
 
 interface ManagerProps {
+  acp: AcpSource
   useSessions: UseSessions
   t: Translate
   groups: Groups
@@ -35,7 +37,7 @@ type FocusTarget = 'add' | 'cancel' | 'editor' | {
 }
 
 /** The list always comes from the Settings form. Only the in-progress edit owns a copy. */
-export function Manager({ t, groups, presets, revision, current, start, writable, slider, save, onClose, useSessions }: ManagerProps) {
+export function Manager({ t, groups, presets, revision, current, start, writable, slider, save, onClose, useSessions, acp }: ManagerProps) {
   const first = useMemo(() => initialDraft(groups, presets), [groups, presets])
   const [panel, setPanel] = useState<Panel | undefined>(() => start === 'add'
     ? { kind: 'edit', revision, preset: current ?? first } : undefined)
@@ -164,7 +166,8 @@ export function Manager({ t, groups, presets, revision, current, start, writable
     )}
   </div>
   const title = !panel ? 'manage' : deleting ? 'removeConfirm' : panel.index === undefined ? 'addPreset' : 'editPreset'
-  return <Modal open title={t(title)} closeLabel={t('close')} tone={deleting ? 'warning' : undefined}
+  const agent = groups[0]?.id === undefined ? groups[0]?.name : undefined
+  return <Modal open title={agent ? `${t(title)} · ${agent}` : t(title)} closeLabel={t('close')} tone={deleting ? 'warning' : undefined}
     onClose={close} className="dsmp-manager" contentClassName="dsmp-content scrollable" footer={footer}>
     <style>{MANAGER_STYLE}</style>
     <div ref={body} className="dsmp-body" tabIndex={-1} aria-busy={busy}>
@@ -175,7 +178,7 @@ export function Manager({ t, groups, presets, revision, current, start, writable
       ) : (
         <form className="dsmp-fields" id={formId} onSubmit={submit}>
           {deleting ? <Summary {...describe(groups, panel.preset, t)} /> : draft && <>
-            {panel.index === undefined && <RecentPresets mode="draft" {...{ t, groups, presets, useSessions }}
+            {panel.index === undefined && <RecentPresets mode="draft" {...{ t, groups, presets, useSessions, acp }}
               selected={draft} disabled={locked || !!conflict} choose={changeDraft} />}
             <Editor t={t} groups={groups} value={draft} locked={locked || !!conflict} change={changeDraft} />
             {position !== undefined && <PositionPicker t={t} groups={groups} locked={locked || !!conflict}

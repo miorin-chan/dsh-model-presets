@@ -1,4 +1,5 @@
-import { useMemo, useState } from 'react'
+import { useMemo, useState, useSyncExternalStore } from 'react'
+import type { AcpSource } from './acp.js'
 import type { UseSessions } from '@deepseek-ai/dsh-client-ui-session/client'
 import {
   Button, DisclosureRow, IconCheckOutlineRegular, IconChevronDownOutlineRegular, IconPlusOutlineRegular, StateDot,
@@ -9,6 +10,7 @@ import { sameChoice, type Groups, type Preset } from './presets.js'
 import { availableSuggestions, previewSuggestions, PREVIEW_LIMIT, recentChoices, RECENT_LIMIT, sameSuggestions } from './recent.js'
 
 type Props = {
+  acp: AcpSource
   t: Translate
   useSessions: UseSessions
   groups: Groups
@@ -17,9 +19,15 @@ type Props = {
   choose: (preset: Preset) => void
 } & ({ mode: 'draft'; selected: Preset } | { mode: 'settings'; saving?: Preset; focusPresets: () => void })
 
+const noSource = { subscribe: () => () => {}, getSnapshot: () => undefined }
+
 export function RecentPresets(props: Props) {
   const { t, useSessions, groups, presets, disabled, choose } = props
-  const recent = useSessions(recentChoices, sameSuggestions)
+  const group = groups[0]
+  const profileId = group?.id === undefined ? group?.profileId : undefined
+  const source = profileId === undefined ? noSource : props.acp
+  const snapshot = useSyncExternalStore(source.subscribe, source.getSnapshot)
+  const recent = useSessions(list => recentChoices(list, profileId !== undefined && snapshot ? { profileId, snapshot } : undefined), sameSuggestions)
   const rows = useMemo(() => availableSuggestions(recent, presets, groups, t), [recent, presets, groups, t])
   const [expanded, setExpanded] = useState(false)
   if (!rows.length) return null

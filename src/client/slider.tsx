@@ -5,6 +5,7 @@ interface SliderProps {
   selectionKey: string | null
   items: readonly { label: string; disabled: boolean }[]
   selected: number
+  allowReselect?: boolean
   disabled: boolean
   label: string
   unmatched: string
@@ -14,7 +15,7 @@ interface SliderProps {
 
 type Gesture = { pointer: number | null; index: number }
 
-export function PresetSlider({ selectionKey, items, selected, disabled, label, unmatched, onPreview, onCommit }: SliderProps) {
+export function PresetSlider({ selectionKey, items, selected, allowReselect, disabled, label, unmatched, onPreview, onCommit }: SliderProps) {
   const slider = useRef<HTMLDivElement>(null)
   const stops = useRef<HTMLSpanElement>(null)
   // Pointer events may arrive before React paints the preceding preview.
@@ -45,7 +46,7 @@ export function PresetSlider({ selectionKey, items, selected, disabled, label, u
 
   function confirm(next: number) {
     cancel()
-    if (!locked && next !== selected && items[next] && !items[next].disabled) onCommit(next)
+    if (!locked && (next !== selected || allowReselect) && items[next] && !items[next].disabled) onCommit(next)
   }
 
   // Keep the thumb mounted through acknowledgement so a fast response does not cut its motion short.
@@ -90,7 +91,7 @@ export function PresetSlider({ selectionKey, items, selected, disabled, label, u
     if (key === 'Escape') return cancel()
     if (gesture.current?.pointer != null) return
     if (key === 'Enter' || key === ' ') {
-      if (gesture.current && !event.repeat) confirm(gesture.current.index)
+      if (!event.repeat && (gesture.current || allowReselect)) confirm(gesture.current?.index ?? selected)
       return
     }
     const next = keyboardStop(items, gesture.current?.index ?? selected, key)

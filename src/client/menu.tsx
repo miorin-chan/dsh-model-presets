@@ -1,12 +1,13 @@
 import type {} from '@deepseek-ai/dsh-agent/types'
-import type { ModelDirectory, ModelDirectoryState } from '@deepseek-ai/dsh-client-ui-model-selection/client'
+import type { ModelDirectory } from '@deepseek-ai/dsh-client-ui-model-selection/client'
 import type { PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots/client'
 import {
   IconCheckOutlineRegular, IconChevronRightOutlineRegular, IconPlusOutlineRegular, IconRefreshOutlineRegular,
   IconSettingsOutlineRegular,
 } from '@deepseek-ai/dsh-client-ui-primitives'
-import { useLayoutEffect, useRef, useSyncExternalStore } from 'react'
-import { NS, choiceKey, choosePreset, describe, sameChoice, sliderAvailable, type Preset } from './presets.js'
+import { useLayoutEffect, useRef } from 'react'
+import { NS, choiceKey, describe, sameChoice, sliderAvailable, type Preset } from './presets.js'
+import { useNativeTarget, type Target } from './target.js'
 import { usePresets, type PresetActions } from './overlay.js'
 
 type Props = PropsRuntime<'conversation.input.model.options'> & PropsLocale<typeof NS> & PresetActions
@@ -15,22 +16,21 @@ type Props = PropsRuntime<'conversation.input.model.options'> & PropsLocale<type
 // The same menu surface survives drill-in and Back. Auto-enter only on its first root visit.
 const visited = new WeakSet<Element>()
 
-function SliderEntry({ openPane, t }: Props) {
+function SliderEntry({ openPane, t, locked, conflict }: MenuProps) {
   const entry = useRef<HTMLButtonElement>(null)
-  const enter = () => openPane({ key: NS, title: t('slider') })
   useLayoutEffect(() => {
     const menu = entry.current?.closest('[role="menu"]')
     if (!menu || visited.has(menu) || menu.contains(menu.ownerDocument.activeElement)) return
     visited.add(menu)
-    enter()
+    if (!conflict && !locked) openPane()
   }, [])
-  return <button type="button" role="menuitem" ref={entry} data-model-menu-pane={NS} onClick={enter}>
+  return <button type="button" role="menuitem" ref={entry} disabled={locked} data-model-menu-pane={NS} onClick={openPane}>
     <span>{t('slider')}</span><IconChevronRightOutlineRegular size={12} aria-hidden="true" />
   </button>
 }
 
-function ResetEntry(props: Props & { groups: ModelDirectoryState['groups']; target: Preset }) {
-  const { directory, groups, locked, t, target } = props
+function ResetEntry(props: Target & { target: Preset }) {
+  const { groups, locked, t, target } = props
   const { title, detail, unavailable } = describe(groups, target, t)
   const caption = [unavailable, title, detail].filter(Boolean).join(' · ')
   const heading = t('resetLastUsed')
@@ -39,7 +39,7 @@ function ResetEntry(props: Props & { groups: ModelDirectoryState['groups']; targ
     <div className="dsmp-menu dsmp-top dsmp-reset">
       <button type="button" role="menuitem" disabled={locked || !!unavailable}
         title={label} aria-label={label}
-        onClick={() => { void choosePreset(directory, target, props, t) }}>
+        onClick={() => props.choose(target, true)}>
         <span className="dsmp-copy">
           <span>{heading}</span>
           <span className="dsmp-caption">{caption}</span>
@@ -51,17 +51,19 @@ function ResetEntry(props: Props & { groups: ModelDirectoryState['groups']; targ
 }
 
 export function PresetMenu(props: Props) {
-  const { directory, t, presetForm, open } = props
-  const { ready, writable, presets, slider } = usePresets(presetForm)
-  const { groups, current, pending, routable } = useSyncExternalStore<ModelDirectoryState>(
-    directory.store.subscribe, directory.store.getSnapshot,
-  )
   const lastUsed = props.useProjection('modelSelection')?.lastUsed
+  return useMenu({ ...useNativeTarget(props), lastUsed, openPane: () => props.openPane({ key: NS, title: props.t('slider') }) })
+}
+
+type MenuProps = Target & { lastUsed?: Preset | null; openPane: () => void }
+
+export function useMenu(props: MenuProps) {
+  const { groups, current, locked, lastUsed, t, presetForm, open, profileId } = props
+  const { ready, writable, presets, slider } = usePresets(presetForm, profileId)
   const showPresets = ready && (writable || presets.length > 0)
   const resetTarget = lastUsed && current && !sameChoice(current, lastUsed) ? lastUsed : null
   if (!showPresets && !resetTarget) return null
 
-  const locked = props.locked || pending !== null || routable === null
   const hasSlider = showPresets && sliderAvailable(slider, presets)
   const show = (start: 'list' | 'add') => {
     if (locked) return
@@ -101,7 +103,7 @@ export function PresetMenu(props: Props) {
             return (
               <button type="button" role="menuitemradio" key={`${i}:${choiceKey(p)}`} aria-checked={checked}
                 disabled={locked || !!unavailable} title={label} aria-label={label}
-                onClick={() => { void choosePreset(directory, p, props, t) }}>
+                onClick={() => props.choose(p, true)}>
                 <span className="dsmp-copy">
                   <span>{title}</span>
                   <span className="dsmp-caption">{unavailable ? `${unavailable} · ` : ''}{detail}</span>
@@ -113,7 +115,7 @@ export function PresetMenu(props: Props) {
         </div>}
       </div>
     )}
-    {resetTarget && <ResetEntry {...props} groups={groups} target={resetTarget} locked={locked} />}
+    {resetTarget && <ResetEntry {...props} target={resetTarget} />}
   </>
 }
 

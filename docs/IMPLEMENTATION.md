@@ -2,8 +2,8 @@
 
 ## 预设如何保存
 
-Host 在 `dsh-model-presets` 行声明有序数组 `presets` 和布尔值 `usePresetSlider`，默认分别为空数组和 `true`。
-客户端用 `?? true` 读取旧配置，保留显式的 `false`。
+Host 在 `dsh-model-presets` 行声明原生有序数组 `presets`、按 ACP 智能体分组的 `acpPresets` 和布尔值 `usePresetSlider`。
+三者默认分别为 `[]`、`{}` 和 `true`。客户端用 `?? true` 读取旧配置，保留显式的 `false`。
 独立安装和聚合成员使用同一个行 ID。
 `sameChoice` 和 `choiceKey` 按 `provider`、`model`、`reasoningEffort` 原值判断组合身份。
 省略思考等级表示跟随默认，即使当前默认值与某个显式等级相同，两者也可以分别保存。
@@ -81,11 +81,33 @@ Host 在 `dsh-model-presets` 行声明有序数组 `presets` 和布尔值 `usePr
 切换期间滑块显示 `pending` 并锁定，完成后以宿主回传的 `current` 为准，失败时显示原因。
 没有可用选择时，DSH 可能直接显示模型列表，仍可从插件页管理预设。
 
+## ACP 可选服务
+
+客户端提供 `modelPresets` 服务。
+ACP 插件可随时注册或注销 `registerAcp` 摘要源，在自己的菜单内渲染 `Menu` 和 `Pane`。
+设置和新建表单按需订阅摘要，最后一个订阅者离开后释放连接。
+卸载旧源不会抹去新源。预设插件不启动 ACP 进程，也不把智能体注册进 DSH 提供方目录。
+
+`acpPresets[profileId]` 保存有序的 `{ model, effort? }`。
+界面复用原生的 `reasoningEffort` 字段，ACP 条目不带 `provider`。
+`acpChoice` 将选择转换回 ACP 结构，省略 `effort` 只改模型，空字符串则明确设置该值。
+保存前按原修订号核对，只替换选中智能体的列表，保留其他分组。
+删掉最后一项后移除该分组。
+
+ACP 传入当前实时模型、按模型观测的等级、锁定状态和切换回调。
+`effortsByModel` 缺少键时不据此禁用跨模型预设，已存在但为空数组时，该模型不支持显式等级。
+设置页使用同一份观测目录，保留模型分组名。菜单和紧凑页统一用 `Target` 提交。
+ACP 等待 `apply` 返回，以回传的实际选择为准。
+有冲突时不自动进入滑块，用户仍可从滑块重新确认当前档位。
+发送前的最终核对与冲突处理由 ACP 插件负责。
+
 ## 建议从哪里来
 
 `plugins.bundle.config` 的详情视图和 `shell.overlay` 中的新建表单通过 `useSessions` 读取已有的列表，
 按宿主顺序用 `isListedSession` 筛出最近 50 个非空主对话，跳过侧边会话和子智能体。
-每个对话只取 `projectionValues.modelSelection.lastUsed`。
+原生对话只取 `projectionValues.modelSelection.lastUsed`。
+ACP 对话摘要按 `profileId` 过滤，与 `list.ids` 中满足 `isListedSession` 的主对话取交集，排除仅保留在 `byId` 中的记录。
+每个智能体分别取最近 50 个对话，仅统计 `lastUsed` 组合。
 没有摘要的对话占用窗口中的位置但不计数。
 尚未发起请求的 `next`、消息正文、会话标题与模型回复都不参与。
 列表随当前配置可见的会话变化，不按工作区额外筛选。

@@ -42,3 +42,24 @@ test('saving locks the target without dimming or replacing the track', () => {
   assert.equal(dimmingRules?.length, 1)
   assert.match(dimmingRules[0], /\.dsmp-compact\[aria-busy=false\]/)
 })
+
+test('a conflict allows confirming the actual stop again, but pending and unavailable stops stay locked', () => {
+  const events: number[] = []
+  function confirm(allowReselect: boolean, disabled: boolean, unavailable: boolean) {
+    let tree
+    renderToStaticMarkup(createElement(() => {
+      tree = PresetSlider({
+        items: [{ label: 'low', disabled: unavailable }, { label: 'high', disabled: false }],
+        selected: 0, disabled, allowReselect, onCommit: (i: number) => events.push(i),
+      })
+      return tree
+    }))
+    tree.props.onKeyDown({ key: 'Enter', nativeEvent: {}, preventDefault() {}, stopPropagation() {} })
+  }
+  confirm(false, false, false)
+  confirm(true, true, false)
+  confirm(true, false, true)
+  assert.deepEqual(events, [])
+  confirm(true, false, false)
+  assert.deepEqual(events, [0])
+})

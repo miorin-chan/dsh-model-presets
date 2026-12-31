@@ -6,12 +6,13 @@ import { build } from 'esbuild'
 // Resolve the production .js imports to TS without exposing test hooks in the DSH factory.
 const compiled = await build({
   stdin: {
-    contents: `export * from './presets.js'; export * from './recent.js'`,
+    contents: `export * from './presets.js'; export * from './recent.js'; export * from './acp.js'`,
     resolveDir: fileURLToPath(new URL('../src/client/', import.meta.url)),
   },
   bundle: true, write: false, platform: 'node', format: 'esm',
 })
 const { sameChoice, describe, compactCaption, offeredEfforts, choosePreset, savePresets, saveSlider, sliderAvailable,
+  acpGroup, acpPreset, presetsFor, createAcpRegistry,
   initialDraft, recentChoices, availableSuggestions, previewSuggestions, sameSuggestions, RECENT_LIMIT } =
   await import(`data:text/javascript;base64,${Buffer.from(compiled.outputFiles[0].contents).toString('base64')}`)
 
@@ -251,4 +252,91 @@ test('stop after 50 ordinary sessions even if a summary is cold', () => {
   const rows = [{ blank: true }, {}, ...Array.from({ length: 49 }, () => used(high)),
     { get projectionValues() { throw new Error('beyond window') } }]
   assert.deepEqual(recentChoices(history(rows)), [{ preset: high, count: 49 }])
+})
+
+test('ACP availability distinguishes observed, absent and unknown efforts without leaking native rules', () => {
+  const acp = [acpGroup('deepseek-account', 'My agent', {
+    models: [
+      { id: 'a', name: 'First', group: 'Cloud' }, { id: 'b', name: 'Second' },
+      { id: 'c', name: 'Third' }, { id: 'constructor', name: 'Fourth' },
+    ],
+    effortsByModel: { a: [{ id: '', name: 'Automatic' }, { id: 'off', name: 'Off' }], b: [] },
+  })]
+  const show = (model, effort) => describe(acp, acpPreset({ model, effort }), t)
+  assert.equal(show('a', '').title, 'Cloud · First')
+  assert.equal(show('a', '').detail, 'Automatic · My agent')
+  assert.equal(show('a').detail, 'modelOnly · My agent')
+  assert.equal(show('a', 'off').unavailable, undefined)
+  assert.equal(show('a', 'high').unavailable, 'missingEffort')
+  assert.equal(show('b', '').unavailable, 'missingEffort')
+  assert.equal(show('b').unavailable, undefined)
+  assert.equal(show('c', 'high').unavailable, undefined)
+  assert.equal(show('constructor', '').unavailable, undefined)
+  assert.equal(show('d').unavailable, 'missingModel')
+  assert.ok(sliderAvailable(true, [acpPreset({ model: 'a', effort: '' }), acpPreset({ model: 'a' })]))
+})
+
+test('ACP changes use the same revision lock, only replace the intended bucket, and permit deleting its last row', async () => {
+  const f = form()
+  const a = { model: 'a', effort: '' }
+  const b = { model: 'a' }
+  f.state.value = { presets: [high], acpPresets: { one: [a], two: [b] } }
+  assert.deepEqual(presetsFor(f.state.value, 'one'), [acpPreset(a)])
+  assert.deepEqual(presetsFor(f.state.value, 'constructor'), [])
+  assert.deepEqual(presetsFor(f.state.value), [high])
+  const save = (next, revision = 7) => savePresets(f.form, next.map(acpPreset), revision, 'one')
+  assert.equal(await save([b, a]), 'ok')
+  assert.equal(await save([]), 'ok')
+  assert.equal(await save([a, a]), 'duplicate')
+  assert.equal(await save([a], 6), 'conflict')
+  f.state.writable = false
+  assert.equal(await save([b]), 'readOnly')
+  assert.deepEqual(f.calls, [
+    [[{ op: 'set', path: ['acpPresets'], value: { one: [b, a], two: [b] } }], 7],
+    [[{ op: 'set', path: ['acpPresets'], value: { two: [b] } }], 7],
+  ])
+  assert.deepEqual(f.state.value, { presets: [high], acpPresets: { one: [a], two: [b] } })
+})
+
+test('ACP recommendations count one last use per listed main conversation in the selected profile window', () => {
+  const a = { model: 'a', effort: '' }
+  const b = { model: 'a' }
+  const c = { model: 'c' }
+  const rows = Array.from({ length: 57 }, (_, i) => ({ id: String(i), profileId: 'one', updatedAt: i, lastUsed: i < 2 ? c : a }))
+  rows[56].profileId = 'two'
+  rows[51].lastUsed = b
+  rows[50].lastUsed = undefined
+  rows[49].lastUsed = c
+  const list = history(rows.map(() => ({ get projectionValues() { throw new Error('native projection read') } })))
+  list.ids.splice(55, 1)
+  list.byId[54] = { origin: 'subagent' }
+  list.byId[53] = { origin: 'side' }
+  list.byId[52] = { blank: true }
+  const recent = recentChoices(list, { profileId: 'one', snapshot: { conversations: rows } })
+  assert.deepEqual(recent, [
+    { preset: acpPreset(a), count: 47 }, { preset: acpPreset(b), count: 1 }, { preset: acpPreset(c), count: 1 },
+  ])
+})
+
+test('late and replaced ACP sources update mounted settings and release conditional subscriptions', () => {
+  const registry = createAcpRegistry()
+  const listeners = new Set<() => void>()
+  const source = (name: string) => ({ getSnapshot: () => name, subscribe(listener: () => void) {
+    listeners.add(listener)
+    return () => listeners.delete(listener)
+  } })
+  const seen = []
+  const stop = registry.subscribe(() => seen.push(registry.getSnapshot()))
+  const release = registry.registerAcp(source('first'))
+  const remove = registry.registerAcp(source('second'))
+  release()
+  assert.equal(listeners.size, 1)
+  for (const listener of listeners) listener()
+  remove()
+  assert.equal(listeners.size, 0)
+  assert.deepEqual(seen, ['first', 'second', 'second', { profiles: [], conversations: [] }])
+  stop()
+  const dispose = registry.registerAcp(source('unused'))
+  assert.equal(listeners.size, 0)
+  dispose()
 })

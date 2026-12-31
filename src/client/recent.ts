@@ -2,6 +2,7 @@ import type {} from '@deepseek-ai/dsh-agent/types'
 import type { SessionListState } from '@deepseek-ai/dsh-api-session-controller/client'
 import { isListedSession } from '@miorin/dsh-session-list/catalog'
 import type { Translate } from './labels.js'
+import { acpPreset, type AcpSnapshot } from './acp.js'
 import { choiceKey, describe, sameChoice, selection, type Groups, type Preset } from './presets.js'
 
 export const RECENT_LIMIT = 50
@@ -14,19 +15,31 @@ export interface Suggestion {
  * The session list already carries a summary projection. Never retain a session,
  * refresh a cold projection, or turn an unsent `next` choice into a history hit.
  */
-export function recentChoices(list: SessionListState): Suggestion[] {
+export function recentChoices(list: SessionListState, acp?: { profileId: string; snapshot: AcpSnapshot }): Suggestion[] {
   const counts = new Map<string, Suggestion>()
-  let seen = 0
-  for (const id of list.ids) {
-    const row = list.byId[id]
-    if (!isListedSession(row)) continue
-    if (seen++ >= RECENT_LIMIT) break
-    const last = row.projectionValues?.modelSelection?.lastUsed
-    if (!last?.provider || !last.model) continue
+  function count(last: Preset) {
     const key = choiceKey(last)
     const hit = counts.get(key)
     if (hit) hit.count++
-    else counts.set(key, { preset: selection(last), count: 1 })
+    else counts.set(key, { preset: last, count: 1 })
+  }
+  let seen = 0
+  if (acp) {
+    // byId alone can retain unlisted rows. Intersect with the Host list before limiting the profile window.
+    const visible = new Set<string>(list.ids.filter(id => isListedSession(list.byId[id])))
+    const rows = acp.snapshot.conversations.filter(row => row.profileId === acp.profileId && visible.has(row.id))
+    for (const row of rows.sort((a, b) => b.updatedAt - a.updatedAt)) {
+      if (seen++ >= RECENT_LIMIT) break
+      if (row.lastUsed) count(acpPreset(row.lastUsed))
+    }
+  } else {
+    for (const id of list.ids) {
+      const row = list.byId[id]
+      if (!isListedSession(row)) continue
+      if (seen++ >= RECENT_LIMIT) break
+      const last = row.projectionValues?.modelSelection?.lastUsed
+      if (last?.provider && last.model) count(selection(last))
+    }
   }
   // Stable sort keeps the most recently seen choice first for equal counts.
   return Array.from(counts.values()).sort((a, b) => b.count - a.count)

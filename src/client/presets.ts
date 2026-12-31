@@ -3,12 +3,24 @@ import type { ModelProviderGroup } from '@deepseek-ai/dsh-api-settings-controlle
 import type { ModelDirectory } from '@deepseek-ai/dsh-client-ui-model-selection/client'
 import type { ConfigForm } from '@deepseek-ai/dsh-client-ui-settings/client'
 import type { Translate } from './labels.js'
+import { acpChoice, acpPreset, type AcpGroup, type AcpModelChoice } from './acp.js'
 
 export const NS = 'dsh-model-presets'
 export const PACKAGE_NAME = '@miorin/dsh-model-presets'
-export type Groups = readonly ModelProviderGroup[]
-export type Preset = ModelSelection
-export interface PresetConfig { presets: readonly Preset[]; usePresetSlider?: boolean }
+export type Groups = readonly (ModelProviderGroup | AcpGroup)[]
+export type Preset = ModelSelection | { provider?: undefined; model: string; reasoningEffort?: string }
+export interface PresetConfig {
+  presets: readonly ModelSelection[]
+  acpPresets?: Record<string, AcpModelChoice[]>
+  usePresetSlider?: boolean
+}
+
+export function presetsFor(config: PresetConfig | undefined, profileId?: string): readonly Preset[] {
+  if (profileId === undefined) return config?.presets ?? []
+  const buckets = config?.acpPresets
+  return buckets && Object.hasOwn(buckets, profileId) ? buckets[profileId].map(acpPreset) : []
+}
+
 export type PresetForm = ConfigForm<PresetConfig>
 export type SaveResult = 'ok' | 'saveFailed' | 'conflict' | 'readOnly' | 'duplicate'
 
@@ -22,10 +34,11 @@ export function choiceKey(p: Preset): string {
 
 /** Never send a preset's display name or extra fields to a model selection endpoint. */
 export function selection({ provider, model, reasoningEffort }: Preset) {
+  if (provider === undefined) throw new TypeError('Expected a DSH preset')
   return { provider, model, ...reasoningEffort === undefined ? {} : { reasoningEffort } }
 }
 
-export function providerName(group: Groups[number], t: Translate): string {
+export function providerName(group: ModelProviderGroup, t: Translate): string {
   return group.id === 'deepseek-account' ? t('account') : group.name || group.id
 }
 
@@ -34,9 +47,9 @@ export function optionLabel(id: string, name: string, repeated: boolean): string
   return repeated && id !== name && name ? `${id} · ${name}` : name || id
 }
 
-function catalogLabel<T extends { id: string }>(items: readonly T[], selected: T, nameOf: (item: T) => string) {
+function catalogLabel<T extends { id: string | undefined }>(items: readonly T[], selected: T, nameOf: (item: T) => string) {
   const name = nameOf(selected)
-  return optionLabel(selected.id, name, items.some(item => item.id !== selected.id && nameOf(item) === name))
+  return selected.id === undefined ? name : optionLabel(selected.id, name, items.some(item => item.id !== selected.id && nameOf(item) === name))
 }
 
 function lookup(groups: Groups, p: Preset) {
@@ -74,18 +87,19 @@ export function initialDraft(groups: Groups, presets: readonly Preset[]): Preset
 function resolve(groups: Groups, p: Preset) {
   const { provider, model, efforts } = lookup(groups, p)
   const effort = efforts.find(item => item.id === p.reasoningEffort)
+  const unobserved = p.provider === undefined && model?.reasoning === undefined
   const reason = !provider ? 'missingProvider' : !model ? 'missingModel'
-    : p.reasoningEffort !== undefined && !effort ? 'missingEffort' : undefined
+    : p.reasoningEffort !== undefined && !effort && !unobserved ? 'missingEffort' : undefined
   return { provider, model, effort, reason } as const
 }
 
 export function describe(groups: Groups, p: Preset, t: Translate) {
   const { provider, model, effort, reason } = resolve(groups, p)
   const modelName = provider && model ? catalogLabel(provider.models, model, m => m.name || m.id) : p.model
-  const providerLabel = provider ? catalogLabel(groups, provider, g => providerName(g, t)) : p.provider
+  const providerLabel = provider ? catalogLabel(groups, provider, g => g.id === undefined ? g.name : providerName(g, t)) : p.provider
   const level = p.reasoningEffort === undefined
-    ? model?.reasoning ? t('followDefault') : undefined
-    : effort?.name || p.reasoningEffort
+    ? p.provider === undefined ? t('modelOnly') : model?.reasoning ? t('followDefault') : undefined
+    : effort?.name || p.reasoningEffort || t('followDefault')
   return {
     title: modelName,
     detail: [level, providerLabel].filter(Boolean).join(' · '),
@@ -100,6 +114,10 @@ export function sliderAvailable(enabled: boolean, presets: readonly Preset[]) {
 export function compactCaption(groups: Groups, p: Preset, t: Translate) {
   const { model, effort } = resolve(groups, p)
   const reasoning = model?.reasoning
+  if (p.provider === undefined) {
+    const level = p.reasoningEffort === undefined ? t('modelOnly') : effort?.name || p.reasoningEffort || t('followDefault')
+    return { model: model?.name || p.model, level }
+  }
   const fallback = reasoning?.efforts.find(e => e.id === reasoning.defaultEffort)?.name ?? reasoning?.defaultEffort
   const level = effort?.name || p.reasoningEffort || (reasoning
     ? [fallback, t('followDefault')].filter(Boolean).join(' · ') : t('noEffort'))
@@ -107,7 +125,8 @@ export function compactCaption(groups: Groups, p: Preset, t: Translate) {
 }
 
 /** Never submit a stale snapshot or rewrite the other field alongside a change. */
-async function saveField(form: PresetForm, field: keyof PresetConfig, value: boolean | ReturnType<typeof selection>[], revision: number): Promise<SaveResult> {
+async function saveField(form: PresetForm, field: keyof PresetConfig,
+  value: boolean | ReturnType<typeof selection>[] | Record<string, AcpModelChoice[]>, revision: number): Promise<SaveResult> {
   const live = form.getSnapshot()
   if (!live.writable || live.status !== 'ready') return 'readOnly'
   if (live.revision !== revision) return 'conflict'
@@ -120,11 +139,11 @@ async function saveField(form: PresetForm, field: keyof PresetConfig, value: boo
   }
 }
 
-export async function savePresets(form: PresetForm, next: readonly Preset[], revision: number): Promise<SaveResult> {
+export async function savePresets(form: PresetForm, next: readonly Preset[], revision: number, profileId?: string): Promise<SaveResult> {
   // A legacy list may have several duplicate pairs. Allow a repair one row at a time.
   const keys = next.map(choiceKey)
   if (new Set(keys).size !== keys.length) {
-    const before = (form.getSnapshot().value?.presets ?? []).map(choiceKey)
+    const before = presetsFor(form.getSnapshot().value, profileId).map(choiceKey)
     const duplicates = (items: string[]) => items.filter((key, i) => items.indexOf(key) !== i)
     const old = duplicates(before)
     const remaining = duplicates(keys)
@@ -134,6 +153,11 @@ export async function savePresets(form: PresetForm, next: readonly Preset[], rev
       old.splice(at, 1)
       return false
     })) return 'duplicate'
+  }
+  if (profileId !== undefined) {
+    const buckets = { ...form.getSnapshot().value?.acpPresets, [profileId]: next.map(acpChoice) }
+    if (!next.length) delete buckets[profileId]
+    return saveField(form, 'acpPresets', buckets, revision)
   }
   return saveField(form, 'presets', next.map(selection), revision)
 }

@@ -16,6 +16,11 @@ export const Config = Schema.object({
     // Read legacy rows unchanged. The custom editor writes selection fields only.
     name: Schema.string().max(80).hidden(),
   })).default([]).volatile(),
+  acpPresets: Schema.dict(Schema.array(Schema.object({
+    model: identifier().required(),
+    // A real ACP choice may be the empty string. Omission means only set the model.
+    effort: Schema.string(),
+  }))).default({}).volatile(),
 })
 
 /** The plugin page and the composer share one revisioned Settings form. */

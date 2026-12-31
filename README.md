@@ -47,6 +47,19 @@ Neither action switches the current model.
 Suggestions use the last combination from each of up to 50 recent main chats in the session list.
 The plugin never opens chats or reads message text.
 
+## Use presets with ACP agents
+
+With **ACP agent profiles** enabled, load an agent in a new chat or open an existing ACP chat.
+Once the agent offers model choices, open its model menu to save or select a preset.
+Each agent keeps its own list and recent chats. The slider switch applies to all lists.
+The team shortcut is available only in native DSH chats.
+
+In **Plugins → Model presets**, manage each agent’s presets using the last model and effort lists it reported.
+Opening settings does not start an agent. Choose **Model only** to leave the effort to the agent.
+If a model switches but the effort cannot be applied, the menu shows the actual selection.
+Confirm a valid combination and send again.
+Your draft, attachments and queued messages stay in place.
+
 ## Installation
 
 Select the built plugin directory under **Plugins → Add plugin**.

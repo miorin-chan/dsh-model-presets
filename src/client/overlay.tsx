@@ -1,9 +1,10 @@
-import { useCallback, useSyncExternalStore } from 'react'
+import { useCallback, useMemo, useSyncExternalStore } from 'react'
 import type { UseSessions } from '@deepseek-ai/dsh-client-ui-session/client'
 import type { PropsLocale } from '@deepseek-ai/dsh-client-ui-slots/client'
 import { Manager } from './manager.js'
 import { ConfirmTeamOff, type TeamControls } from './team.js'
-import { NS, savePresets, type Groups, type Preset, type PresetForm } from './presets.js'
+import { NS, presetsFor, savePresets, type Groups, type Preset, type PresetForm } from './presets.js'
+import type { AcpSource } from './acp.js'
 
 interface EditorRequest {
   start: 'list' | 'add'
@@ -36,19 +37,21 @@ export interface PresetActions {
   open: (request: DialogRequest) => void
 }
 
-export function usePresets(form: PresetForm) {
+export function usePresets(form: PresetForm, profileId?: string) {
   const subscribe = useCallback((listener: () => void) => form.subscribe(listener), [form])
   const snapshot = useSyncExternalStore(subscribe, () => form.getSnapshot())
-  const save = useCallback((next: readonly Preset[], revision: number) => savePresets(form, next, revision), [form])
+  const save = useCallback((next: readonly Preset[], revision: number) => savePresets(form, next, revision, profileId), [form, profileId])
   const ready = snapshot.status === 'ready' && snapshot.revision !== undefined
+  const presets = useMemo(() => presetsFor(snapshot.value, profileId), [snapshot.value, profileId])
   return {
     ready, writable: ready && snapshot.writable, revision: snapshot.revision ?? 0,
     slider: snapshot.value?.usePresetSlider ?? true,
-    presets: snapshot.value?.presets ?? [], save, status: snapshot.status,
+    presets, config: snapshot.value, save, status: snapshot.status,
   }
 }
 
 interface OverlayProps extends PropsLocale<typeof NS> {
+  acp: AcpSource
   useSessions: UseSessions
   dialog: ReturnType<typeof createDialog>
   presetForm: PresetForm
@@ -65,9 +68,11 @@ export function PresetOverlay(props: OverlayProps) {
   </>
 }
 
-function Editor({ request, presetForm, dialog, t, useSessions }: OverlayProps & { request: EditorRequest }) {
-  const { presets, revision, writable, slider, save } = usePresets(presetForm)
-  return <Manager {...request} {...{ presets, revision, writable, slider, save, t, useSessions }} onClose={dialog.close} />
+function Editor({ request, presetForm, dialog, t, useSessions, acp }: OverlayProps & { request: EditorRequest }) {
+  const group = request.groups[0]
+  const profileId = group?.id === undefined ? group?.profileId : undefined
+  const { presets, revision, writable, slider, save } = usePresets(presetForm, profileId)
+  return <Manager {...request} {...{ presets, revision, writable, slider, save, t, useSessions, acp }} onClose={dialog.close} />
 }
 
 // The host unmounts both preset slots when drilling into model, effort or team settings.

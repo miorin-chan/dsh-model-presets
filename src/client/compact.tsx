@@ -1,8 +1,9 @@
-import { useLayoutEffect, useRef, useState, useSyncExternalStore, type KeyboardEvent as ReactKeyboardEvent } from 'react'
+import { useLayoutEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from 'react'
 import type { PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots/client'
-import type { ModelDirectory, ModelDirectoryState } from '@deepseek-ai/dsh-client-ui-model-selection/client'
+import type { ModelDirectory } from '@deepseek-ai/dsh-client-ui-model-selection/client'
 import { IconCheckOutlineRegular, IconChevronRightOutlineRegular, IconPlusOutlineRegular } from '@deepseek-ai/dsh-client-ui-primitives'
-import { NS, choiceKey, choosePreset, compactCaption, describe, sameChoice, sliderAvailable } from './presets.js'
+import { NS, choiceKey, compactCaption, describe, sameChoice, sliderAvailable } from './presets.js'
+import { useNativeTarget, type Target } from './target.js'
 import { type PresetActions, usePresets } from './overlay.js'
 import { PresetSlider } from './slider.js'
 import { TeamButton, type TeamControls } from './team.js'
@@ -11,23 +12,26 @@ type Props = PropsRuntime<'conversation.input.model.pane'> & PropsLocale<typeof 
   & { directory: ModelDirectory; team: TeamControls }
 
 export function CompactPane(props: Props) {
-  const form = usePresets(props.presetForm)
-  const state = useSyncExternalStore<ModelDirectoryState>(props.directory.store.subscribe, props.directory.store.getSnapshot)
+  const target = useNativeTarget(props)
+  return <PresetPane {...target} key={props.sessionId} shortcut={<TeamButton {...props} locked={target.locked} />} />
+}
+
+type PaneProps = Target & { shortcut?: ReactNode }
+
+export function PresetPane(props: PaneProps) {
+  const form = usePresets(props.presetForm, props.profileId)
   const active = form.ready && sliderAvailable(form.slider, form.presets)
   useLayoutEffect(() => { if (!active) props.dismiss() }, [active])
   if (!active) return null
-  return <Panel key={`${props.sessionId}:${form.revision}`} {...props} form={form} state={state} />
+  return <Panel key={form.revision} {...props} form={form} />
 }
 
-function Panel(props: Props & { form: ReturnType<typeof usePresets>; state: ModelDirectoryState }) {
-  const { directory, t, state, form, presetForm, open, dismiss } = props
-  const { current, groups, pending } = state
+function Panel(props: PaneProps & { form: ReturnType<typeof usePresets> }) {
+  const { t, form, presetForm, open, dismiss, current, groups, pending, locked, preview: choice } = props
   const { presets, writable } = form
   const [list, setList] = useState(false)
   const [preview, setPreview] = useState<number | null>(null)
   const root = useRef<HTMLDivElement>(null)
-  const locked = props.locked || pending !== null || state.routable === null
-  const choice = pending ?? current
   const index = choice ? presets.findIndex(p => sameChoice(p, choice)) : -1
   const rows = presets.map(p => {
     const row = describe(groups, p, t)
@@ -54,16 +58,17 @@ function Panel(props: Props & { form: ReturnType<typeof usePresets>; state: Mode
     open({ start: 'add', groups, current })
   }
   function manual() {
+    if (props.back) return props.back()
     // DSH's detail pane has no back callback. Send its documented Escape from our own control.
     root.current?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }))
   }
   function commit(i: number) {
     const live = presetForm.getSnapshot()
-    const route = directory.store.getSnapshot().current
+    const route = props.liveChoice()
     if (live.revision !== form.revision || live.status !== 'ready' || (route && choiceKey(route)) !== identity) return
     if (!presets[i] || rows[i].disabled || locked) return
     if (list) setList(false)
-    void choosePreset(directory, presets[i], { locked, dismiss: () => {}, reportFailure: props.reportFailure }, t)
+    props.choose(presets[i], false)
   }
   function navigate(event: ReactKeyboardEvent<HTMLDivElement>) {
     if (event.nativeEvent.isComposing) return
@@ -86,7 +91,7 @@ function Panel(props: Props & { form: ReturnType<typeof usePresets>; state: Mode
     controls[(active + step + controls.length) % controls.length]?.focus()
   }
 
-  return <div className="dsmp-compact" ref={root} onKeyDown={navigate} aria-busy={pending !== null}>
+  return <div className="dsmp-compact" ref={root} onKeyDown={navigate} aria-busy={pending}>
     <style>{STYLE}</style>
     {list ? <>
       <button className="dsmp-back" type="button" onClick={() => setList(false)}>‹ {t('back')}</button>
@@ -114,11 +119,12 @@ function Panel(props: Props & { form: ReturnType<typeof usePresets>; state: Mode
             <bdi>{caption.model}</bdi><IconChevronRightOutlineRegular size={12} aria-hidden="true" />
           </button>
         </div>
-        <TeamButton {...props} locked={locked} />
+        {props.shortcut}
       </div>
       {canSave && preview === null && <button className="dsmp-add" type="button" onClick={saveCurrent}
         title={t('saveCurrent')} aria-label={t('saveCurrent')}><IconPlusOutlineRegular size={14} aria-hidden="true" /></button>}
       <PresetSlider selectionKey={identity} items={rows} disabled={locked} selected={index} label={t('slider')}
+        allowReselect={!!props.conflict}
         unmatched={t('unmatched')} onPreview={setPreview} onCommit={commit} />
       <span role="status" className="dsmp-sr">
         {preview !== null ? [t('preview'), rows[preview]?.label, t('step', { index: preview + 1, count: rows.length })].join(' · ') : ''}
