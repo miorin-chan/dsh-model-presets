@@ -1,6 +1,6 @@
 {
   "name": "@miorin/dsh-model-presets",
-  "version": "0.1.5",
+  "version": "0.1.6",
   "license": "MIT",
   "description": "Save the current model and reasoning effort in the model menu, then switch presets in one click.",
   "type": "module",
@@ -93,7 +93,7 @@
     "@miorin/dsh-plugin-knobs-ui": "0.1.5",
     "@miorin/dsh-plugin-shots": "0.1.6",
     "@miorin/dsh-plugin-test-kit": "0.1.1",
-    "@miorin/dsh-session-list": "link:../../packages/dsh-session-list",
+    "@miorin/dsh-session-list": "0.2.7",
     "@types/node": "22.20.5",
     "@types/react": "19.3.3",
     "@types/react-dom": "19.3.0",
