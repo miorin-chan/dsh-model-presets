@@ -4,7 +4,7 @@ import {
 } from '@deepseek-ai/dsh-client-ui-primitives'
 import type { Translate } from './labels.js'
 import { choiceKey, describe, type Groups, type Preset } from './presets.js'
-import { rowOffset, usePointerListDrag, type PointerListMove } from '@miorin/dsh-client-micro-ui/pointer-list-drag'
+import { rowOffset, usePointerListDrag, type PointerListMove } from '@miorin/workbench-ui/pointer-list-drag'
 
 export function Summary({ title, detail, unavailable }: ReturnType<typeof describe>) {
   return <span className="dsmp-summary">
