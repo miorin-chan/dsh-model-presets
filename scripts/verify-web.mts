@@ -1,9 +1,8 @@
 import assert from 'node:assert/strict'
 import { readFile, writeFile } from 'node:fs/promises'
 import { resolve } from 'node:path'
-import { loadTarget, startDemoConversation } from '../../../packages/dsh-plugin-shots/dist/index.js'
-import { runDisposableWebProfile } from '../../../tools/dsh-web-drive/lib/harness.mts'
-import { byLabel, bySel, dismissWelcomeNotice } from '../../../tools/dsh-web-drive/lib/page.mts'
+import { loadTarget } from '@miorin/dsh-plugin-shots'
+import { byLabel, bySel, dismissWelcomeNotice, runDisposableWebProfile, startDemoConversation } from '@miorin/dsh-web-drive'
 
 const fixture = await loadTarget(resolve(import.meta.dirname, 'shots.mts'))
 assert.equal(fixture.kind, 'pilot')
