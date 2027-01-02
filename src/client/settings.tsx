@@ -36,8 +36,10 @@ function SettingsBody({ t, useSessions, open, presetForm, loadGroups, acp }: Pro
 
   const locked = !writable || pending !== undefined
   const checked = pending?.kind === 'slider' ? pending.enabled : slider
-  const hint = !checked || status !== 'ready' ? undefined : agents.size ? t('sliderListsHint')
+  const condition = !checked ? undefined : agents.size ? t('sliderListsHint')
     : !sliderAvailable(checked, presets) ? t('sliderHint') : undefined
+  const order = t(checked ? 'orderHint' : 'listOrderHint')
+  const hint = status !== 'ready' ? undefined : condition ? <>{condition}<br />{order}</> : order
 
   async function persist(change: Change) {
     if (locked) return

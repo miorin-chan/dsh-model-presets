@@ -172,7 +172,7 @@ export function Manager({ t, groups, presets, revision, current, start, writable
     <style>{MANAGER_STYLE}</style>
     <div ref={body} className="dsmp-body" tabIndex={-1} aria-busy={busy}>
       {!panel ? (
-        <PresetList t={t} groups={groups} presets={presets} revision={revision} locked={locked} move={move}
+        <PresetList t={t} groups={groups} presets={presets} revision={revision} locked={locked} slider={slider} move={move}
           edit={index => show({ kind: 'edit', revision, index, preset: presets[index] }, 'editor')}
           remove={index => show({ kind: 'remove', revision, index, preset: presets[index] }, 'cancel')} />
       ) : (
@@ -231,7 +231,7 @@ const MANAGER_STYLE = `
 }
 .dsmp-summary { display: flex; min-width: 0; flex-direction: column; }
 .dsmp-summary, .dsmp-empty { color: var(--dsw-alias-label-secondary); font-size: 12px; line-height: 18px; overflow-wrap: anywhere; }
-.dsmp-order-hint { margin-block-start: 5px; color: var(--dsw-alias-label-secondary); font-size: 12px; line-height: 18px; }
+.dsmp-order-hint { margin: 0 0 6px; padding-inline: 8px; color: var(--dsw-alias-label-tertiary); font-size: 12px; line-height: 18px; overflow-wrap: anywhere; }
 .dsmp-summary-title { font-size: 13.5px; line-height: 20px; font-weight: 500; color: var(--dsw-alias-label-primary); }
 .dsmp-issue { font-size: 12px; line-height: 18px; overflow-wrap: anywhere; color: var(--dsw-alias-state-error-primary); }
 .dsmp-footer { width: 100%; display: flex; justify-content: flex-end; align-items: center; flex-wrap: wrap; gap: 8px; }

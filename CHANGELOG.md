@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Clarify top-to-bottom list and left-to-right slider ordering in plugin settings and the preset manager.
 - Save and manage presets per ACP agent, reuse the slider and recent suggestions, and reset to the last request.
 - Keep observed effort choices available offline and show partial model changes when an agent rejects the effort.
 

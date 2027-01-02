@@ -1,12 +1,14 @@
 import assert from 'node:assert/strict'
 import { createRequire } from 'node:module'
 import { after, test } from 'node:test'
+import { fileURLToPath } from 'node:url'
 import {
   createObservableSource,
   createTestConfigForm,
   createTestContext,
   loadClientBundle,
 } from '@miorin/dsh-plugin-test-kit'
+import { build } from 'esbuild'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 
@@ -236,13 +238,27 @@ test('ACP compact pane has no team control, shows only this profile and distingu
 test('settings combine registered agents with saved offline buckets and drop unloaded sources', () => {
   const settings = ctx.slots.require('plugins.bundle.config')
   const injected = settings.options.inject!()
-  const render = () => renderToStaticMarkup(createElement(settings.component, {
-    ...injected, view: 'page', t, useSessions: selector => selector({ ids: [], byId: {} }),
+  const render = (override?: { presetForm: typeof form }) => renderToStaticMarkup(createElement(settings.component, {
+    ...injected, ...override, view: 'page', t, useSessions: selector => selector({ ids: [], byId: {} }),
   }))
+  const loading = render({ presetForm: createTestConfigForm({ presets: [] }, { status: 'loading', revision: 0, writable: false }) })
+  assert.doesNotMatch(loading, /orderHint|listOrderHint/)
   form.setWritable(true)
   form.replaceValue({ presets: [], acpPresets: {} })
   assert.doesNotMatch(render(), /ACP · /)
-  assert.match(render(), /sliderHint/)
+  const empty = render()
+  assert.match(empty, /sliderHint/)
+  assert.match(empty, /orderHint/)
+  assert.doesNotMatch(empty, /listOrderHint/)
+  form.replaceValue({ presets: [low, high], acpPresets: {} })
+  const readySlider = render()
+  assert.match(readySlider, /orderHint/)
+  assert.doesNotMatch(readySlider, /sliderHint|sliderListsHint|listOrderHint/)
+  form.replaceValue({ presets: [low, high], acpPresets: {}, usePresetSlider: false })
+  const listMode = render()
+  assert.match(listMode, /listOrderHint/)
+  assert.doesNotMatch(listMode, /orderHint|sliderHint|sliderListsHint/)
+  form.replaceValue({ presets: [], acpPresets: {} })
   const source = createObservableSource({ profiles: [{ id: 'agent', label: 'Local agent' }],
     observedCatalogs: { agent: acpCatalog }, conversations: [] })
   const release = service.registerAcp(source)
@@ -250,7 +266,8 @@ test('settings combine registered agents with saved offline buckets and drop unl
   form.replaceValue({ presets: [], acpPresets: { agent: [explicit], orphan: [modelOnly] } })
   const live = render()
   assert.match(live, /sliderListsHint/)
-  assert.doesNotMatch(live, /sliderHint/)
+  assert.match(live, /orderHint/)
+  assert.doesNotMatch(live, /sliderHint|listOrderHint/)
   assert.match(live, /ACP · Local agent [(]1[)]/)
   assert.match(live, /ACP · orphan [(]1[)]/)
   assert.match(live, /aria-label="manage · orphan"/)
@@ -260,6 +277,63 @@ test('settings combine registered agents with saved offline buckets and drop unl
   assert.match(offline, /ACP · agent [(]1[)]/)
   assert.match(offline, /loadAgent/)
   assert.equal(form.writes.length, 0)
+})
+
+test('manager list shows ordering hint only with presets and edit view omits duplicate note', async () => {
+  const overlay = ctx.slots.require('shell.overlay')
+  const injected = overlay.options.inject!()
+  const { dialog } = injected
+  const renderList = () => {
+    dialog.open({ start: 'list', groups })
+    const html = renderToStaticMarkup(createElement(overlay.component, {
+      ...injected, t, useSessions: selector => selector({ ids: [], byId: {} }),
+    }))
+    dialog.close()
+    return html.replaceAll(/<style>.*?<[/]style>/gs, '')
+  }
+  form.setWritable(true)
+  form.replaceValue({ presets: [], acpPresets: {}, usePresetSlider: true })
+  const emptyList = renderList()
+  assert.match(emptyList, /empty/)
+  assert.doesNotMatch(emptyList, /orderHint|listOrderHint/)
+
+  form.replaceValue({ presets: [low, high], acpPresets: {}, usePresetSlider: true })
+  const sliderList = renderList()
+  assert.match(sliderList, /dsmp-order-hint[^>]*>orderHint<[\s\S]*dsmp-rows/)
+  assert.doesNotMatch(sliderList, /listOrderHint/)
+
+  form.replaceValue({ presets: [low, high], acpPresets: {}, usePresetSlider: false })
+  const plainList = renderList()
+  assert.match(plainList, /dsmp-order-hint[^>]*>listOrderHint<[\s\S]*dsmp-rows/)
+  assert.doesNotMatch(plainList, /orderHint/)
+
+  const compiled = await build({
+    entryPoints: [fileURLToPath(new URL('../src/client/manager-editor.tsx', import.meta.url))],
+    bundle: true, write: false, platform: 'node', format: 'esm', jsx: 'automatic',
+    plugins: [
+      { name: 'react', setup(builder) {
+        builder.onResolve({ filter: /^react(\/jsx-runtime)?$/ }, ({ path }) => ({ path: import.meta.resolve(path), external: true }))
+      } },
+      { name: 'primitives', setup(builder) {
+        builder.onResolve({ filter: /^@deepseek-ai\/dsh-client-ui-primitives$/ }, () => ({ path: 'primitives', namespace: 'stub' }))
+        builder.onLoad({ filter: /.*/, namespace: 'stub' }, () => ({
+          loader: 'js',
+          contents: `
+            import { createElement } from 'react'
+            export const Button = ({ children, ...rest }) => createElement('button', rest, children)
+            export const IconChevronDownOutlineRegular = () => null
+            export const Menu = ({ anchor }) => anchor
+          `,
+        }))
+      } },
+    ],
+  })
+  const { PositionPicker } = await import(`data:text/javascript;base64,${Buffer.from(compiled.outputFiles[0].contents).toString('base64')}`)
+  const pickerHtml = renderToStaticMarkup(createElement(PositionPicker, {
+    t, groups, others: [high], position: 0, locked: false, slider: true, change: () => {},
+  }))
+  assert.match(pickerHtml, /position/)
+  assert.doesNotMatch(pickerHtml, /dsmp-order-hint|orderHint/)
 })
 
 test('ACP editor keeps missing, empty and duplicate effort IDs readable without exposing menu keys', () => {

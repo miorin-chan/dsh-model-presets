@@ -110,9 +110,6 @@ export function PositionPicker({ t, groups, others, position, locked, slider, ch
     const before = t('before', { preset: [title, detail].filter(Boolean).join(' · ') })
     return { id: String(index), name: `${step} · ${before}` }
   })
-  return <div>
-    <Picker t={t} label={t('position')} id={String(position)} options={options}
-      disabled={locked} select={id => change(Number(id))} />
-    {slider && <div className="dsmp-order-hint">{t('orderHint')}</div>}
-  </div>
+  return <Picker t={t} label={t('position')} id={String(position)} options={options}
+    disabled={locked} select={id => change(Number(id))} />
 }
